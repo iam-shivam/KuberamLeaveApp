@@ -1,0 +1,159 @@
+<?php
+if (!isset($assetPath)) {
+    $assetPath = file_exists('assets/css/modern-app.css') ? 'assets/' : '../assets/';
+}
+$currentScript = basename($_SERVER['PHP_SELF']);
+$empType = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
+
+// Retrieve pending application counts if model is available
+$recomCount = 0;
+$finalCount = 0;
+if (class_exists('LeaveApplication')) {
+    try {
+        $objLeaveApp = new LeaveApplication();
+        $resRec = $objLeaveApp->getForRecomandationNumber();
+        if ($resRec && $rowRec = mysqli_fetch_array($resRec)) {
+            $recomCount = isset($rowRec['COUNT(lIsRecomanded)']) ? intval($rowRec['COUNT(lIsRecomanded)']) : 0;
+        }
+        $resFin = $objLeaveApp->getRecomandationNumber();
+        if ($resFin && $rowFin = mysqli_fetch_array($resFin)) {
+            $finalCount = isset($rowFin['COUNT(lIsRecomanded)']) ? intval($rowFin['COUNT(lIsRecomanded)']) : 0;
+        }
+    } catch (Exception $e) {
+        // Fallback
+    }
+}
+?>
+<!-- App Sidebar -->
+<aside id="app-sidebar">
+    <div class="sidebar-header flex-column align-items-start gap-1">
+        <a href="LeaveApplication.php" class="d-flex align-items-center text-decoration-none">
+            <img src="<?php echo $assetPath; ?>images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="brand-logo-full sidebar-brand-text">
+            <img src="<?php echo $assetPath; ?>images/KuberamInfotechIcon.png" alt="K" class="brand-logo-icon sidebar-brand-icon">
+        </a>
+        <div class="sidebar-brand-text">
+            <span class="badge bg-primary text-white rounded-pill px-2.5 py-1" style="font-size: 0.7rem; font-weight: 600;">Enterprise v2.0</span>
+        </div>
+    </div>
+
+    <ul class="sidebar-nav">
+        <?php if ($empType == 1 || $empType == 2): ?>
+            <!-- ADMIN & MANAGER NAVIGATION SUITE -->
+            <li class="nav-header px-3 mb-1 text-muted uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">ADMIN MANAGEMENT SUITE</li>
+
+            <li class="nav-item">
+                <a href="LeaveApplication.php" class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-speedometer2"></i>
+                    <span>Portal Dashboard</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="Applications.php" class="nav-link <?php echo ($currentScript == 'Applications.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-file-earmark-check-fill"></i>
+                    <span>Pending Approvals</span>
+                    <?php if ($recomCount > 0): ?>
+                        <span class="badge bg-danger rounded-pill badge-count"><?php echo $recomCount; ?></span>
+                    <?php endif; ?>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="RecomandedApplications.php" class="nav-link <?php echo ($currentScript == 'RecomandedApplications.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-patch-check-fill"></i>
+                    <span>Final Approvals</span>
+                    <?php if ($finalCount > 0): ?>
+                        <span class="badge bg-warning text-dark rounded-pill badge-count"><?php echo $finalCount; ?></span>
+                    <?php endif; ?>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="ManageCredits.php" class="nav-link <?php echo ($currentScript == 'ManageCredits.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-plus-circle-dotted"></i>
+                    <span>Credit Management</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="LeaveLedger.php" class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-journal-text"></i>
+                    <span>Audit Ledger Reports</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="ListEmployee.php" class="nav-link <?php echo (in_array($currentScript, ['ListEmployee.php', 'AddEmployee.php'])) ? 'active' : ''; ?>">
+                    <i class="bi bi-people-fill"></i>
+                    <span>Employee Directory</span>
+                </a>
+            </li>
+
+            <?php if ($empType == 1): ?>
+                <li class="nav-item">
+                    <a href="SystemSettings.php" class="nav-link <?php echo ($currentScript == 'SystemSettings.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-gear-fill"></i>
+                        <span>System Settings</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <li class="nav-header px-3 mt-3 mb-1 text-muted uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">ORGANIZATION & PROFILE</li>
+
+            <li class="nav-item">
+                <a href="HolidayCalendar.php" class="nav-link <?php echo ($currentScript == 'HolidayCalendar.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-calendar-event-fill"></i>
+                    <span>Holiday Calendar</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="UserProfile.php" class="nav-link <?php echo ($currentScript == 'UserProfile.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-person-badge-fill"></i>
+                    <span>Admin Profile</span>
+                </a>
+            </li>
+
+        <?php else: ?>
+            <!-- REGULAR EMPLOYEE NAVIGATION -->
+            <li class="nav-header px-3 mb-1 text-muted uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">EMPLOYEE PORTAL</li>
+
+            <li class="nav-item">
+                <a href="LeaveApplication.php" class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-calendar-range-fill"></i>
+                    <span>Leave Portal</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="LeaveLedger.php" class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-journal-text"></i>
+                    <span>My Leave History</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="HolidayCalendar.php" class="nav-link <?php echo ($currentScript == 'HolidayCalendar.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-calendar-event-fill"></i>
+                    <span>Holiday Calendar</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="UserProfile.php" class="nav-link <?php echo ($currentScript == 'UserProfile.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-person-badge-fill"></i>
+                    <span>My Profile</span>
+                </a>
+            </li>
+        <?php endif; ?>
+    </ul>
+
+    <!-- Logout Footer inside Sidebar -->
+    <div class="p-3 border-top border-secondary border-opacity-10">
+        <a href="../controller/LogoutController.php" class="nav-link text-danger d-flex align-items-center rounded-3 p-2">
+            <i class="bi bi-box-arrow-right me-2 fs-5"></i>
+            <span>Sign Out</span>
+        </a>
+    </div>
+</aside>
+<div id="sidebar-mobile-overlay" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50" style="z-index: 1035;"></div>

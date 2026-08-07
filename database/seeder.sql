@@ -86,7 +86,7 @@ INSERT INTO `employeeinfo` (
   1,
   1,
   'jmehta721@gmail.com',
-  '81559 43833J&jay',
+  '8155943833J&jay',
   'BOE0001',
   1,
   'BOE0001',

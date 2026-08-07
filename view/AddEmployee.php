@@ -140,8 +140,10 @@ function generateCredentials() {
                                         <select class="form-select" name="cat" id="empDptName" onchange="filterDesignations()" required>
                                             <option value="">Select Department...</option>
                                             <?php
-                                            while ($row = mysqli_fetch_array($dptResult)) {
-                                                echo "<option value='".$row['dptId']."'>".htmlspecialchars($row['dptName'])."</option>";
+                                            if ($dptResult && ($dptResult instanceof mysqli_result || is_object($dptResult))) {
+                                                while ($row = mysqli_fetch_array($dptResult)) {
+                                                    echo "<option value='".$row['dptId']."'>".htmlspecialchars($row['dptName'])."</option>";
+                                                }
                                             }
                                             ?>
                                         </select>
@@ -152,8 +154,10 @@ function generateCredentials() {
                                         <select class="form-select" name="subcat" id="empDesiName" required>
                                             <option value="">Select Designation...</option>
                                             <?php
-                                            while ($row2 = mysqli_fetch_array($desiResult)) {
-                                                echo "<option value='".$row2['desiId']."' data-dept='".$row2['desiDptId']."'>".htmlspecialchars($row2['desiDesignationName'])."</option>";
+                                            if ($desiResult && ($desiResult instanceof mysqli_result || is_object($desiResult))) {
+                                                while ($row2 = mysqli_fetch_array($desiResult)) {
+                                                    echo "<option value='".$row2['desiId']."' data-dept='".$row2['desiDptId']."'>".htmlspecialchars($row2['desiDesignationName'])."</option>";
+                                                }
                                             }
                                             ?>
                                         </select>
@@ -226,8 +230,10 @@ function generateCredentials() {
                                         <select class="form-select" name="empBloodGroup" id="empBloodGroup" required>
                                             <option value="">Select Blood Group...</option>
                                             <?php
-                                            while ($bloodRow = mysqli_fetch_array($bloodResult)) {
-                                                echo "<option value='".$bloodRow['bId']."'>".htmlspecialchars($bloodRow['bName'])."</option>";
+                                            if ($bloodResult && ($bloodResult instanceof mysqli_result || is_object($bloodResult))) {
+                                                while ($bloodRow = mysqli_fetch_array($bloodResult)) {
+                                                    echo "<option value='".$bloodRow['bId']."'>".htmlspecialchars($bloodRow['bName'])."</option>";
+                                                }
                                             }
                                             ?>
                                         </select>

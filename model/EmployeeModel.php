@@ -112,7 +112,7 @@
 			
 			$columnsName = "emp.eBloodGroup,emp.eEmployeeCodeNumber,emp.eFirstName,emp.eLastName,bld.bName,emp.ePhoneNumberPersonal,emp.ePhoneNumberOffice,dpt.dptName,desi.desiDesignationName";
 			//database column name
-			$tablesName = "employeeinfo emp INNER JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId INNER JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId INNER JOIN employeeBlood bld ON emp.eBloodGroup = bld.bId";
+			$tablesName = "employeeinfo emp INNER JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId INNER JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId INNER JOIN employeeblood bld ON emp.eBloodGroup = bld.bId";
 			//database table name
 			$conditions = "ORDER BY emp.eId ASC";
 			// conditions, what we want to apply
@@ -128,7 +128,7 @@
 			
 			$columnsName = "emp.eBloodGroup,emp.eEmployeeCodeNumber,emp.eFirstName,emp.eLastName,bld.bName,emp.ePhoneNumberPersonal,emp.ePhoneNumberOffice,dpt.dptName,desi.desiDesignationName";
 			//database column name
-			$tablesName = "employeeinfo emp INNER JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId INNER JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId INNER JOIN employeeBlood bld ON emp.eBloodGroup = bld.bId";
+			$tablesName = "employeeinfo emp INNER JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId INNER JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId INNER JOIN employeeblood bld ON emp.eBloodGroup = bld.bId";
 			//database table name
 			$conditions = "bld.bId=".$cat." ORDER BY emp.eId ASC";
 			// conditions, what we want to apply
@@ -144,7 +144,7 @@
 			
 			$columnsName = "*";
 			//database column name
-			$tablesName = "employeeBlood";
+			$tablesName = "employeeblood";
 			//database table name
 			$conditions = "1";
 			// conditions, what we want to apply
@@ -159,7 +159,7 @@
 			$this->check=0;
 			
 			$columnsName = "*";	//database column name
-			$tablesName = "employeeBlood"; 													//database table name
+			$tablesName = "employeeblood"; 													//database table name
 			$conditions = "1";	// conditions, what we want to apply
 			$result = $objDbOperation->dbSelect($columnsName,$tablesName,$conditions);
 			//var_dump($result);

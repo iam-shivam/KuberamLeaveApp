@@ -3,16 +3,25 @@ if (session_status() === PHP_SESSION_NONE) {
 	session_start();
 }
 
-// Load Database Configuration
-$configFile = __DIR__ . '/../config/database.php';
-if (file_exists($configFile)) {
-	require_once($configFile);
+// Load Database Configuration from robust candidate paths
+$possibleConfigPaths = [
+	__DIR__ . '/../config/database.php',
+	__DIR__ . '/config/database.php',
+	(isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] . '/config/database.php' : '')
+];
+
+foreach ($possibleConfigPaths as $configPath) {
+	if (!empty($configPath) && file_exists($configPath)) {
+		require_once($configPath);
+		break;
+	}
 }
 
-if (!defined('DB_HOST')) define('DB_HOST', 'localhost');
-if (!defined('DB_USER')) define('DB_USER', 'root');
-if (!defined('DB_PASS')) define('DB_PASS', '');
-if (!defined('DB_NAME')) define('DB_NAME', 'leaveapp');
+// Production Hostinger Fallbacks (guarantees connection even if config file is absent)
+if (!defined('DB_HOST')) define('DB_HOST', '127.0.0.1');
+if (!defined('DB_USER')) define('DB_USER', 'u641883492_vinaypatel');
+if (!defined('DB_PASS')) define('DB_PASS', 'Vinay_5569@4141');
+if (!defined('DB_NAME')) define('DB_NAME', 'u641883492_leaveapp');
 
 class Connection
 {

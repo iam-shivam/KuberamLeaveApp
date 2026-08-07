@@ -2,12 +2,8 @@
 // ==========================================================================
 // Kuberam Infotech Leave Management System - Database Configuration
 // ==========================================================================
-// Hostinger Deployment Instructions:
-// Update DB_NAME, DB_USER, and DB_PASS below with your Hostinger MySQL details.
-// You can find these in Hostinger hPanel -> Databases -> MySQL Databases.
-// ==========================================================================
 
-define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
-define('DB_USER', getenv('DB_USER') ?: 'root');
-define('DB_PASS', getenv('DB_PASS') ?: '');
-define('DB_NAME', getenv('DB_NAME') ?: 'leaveapp');
+if (!defined('DB_HOST')) define('DB_HOST', '127.0.0.1');
+if (!defined('DB_USER')) define('DB_USER', 'u641883492_vinaypatel');
+if (!defined('DB_PASS')) define('DB_PASS', 'Vinay_5569@4141');
+if (!defined('DB_NAME')) define('DB_NAME', 'u641883492_leaveapp');

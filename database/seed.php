@@ -55,7 +55,7 @@ if (!$conn) {
         <div class="mb-4">
             <img src="../assets/images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="auth-logo mb-2">
             <h4 class="font-heading fw-bold mt-2 mb-1">Database Seeder Execution</h4>
-            <p class="text-muted small">Kuberam Infotech Enterprise Edition v2.0</p>
+            <p class="text-muted small">Kuberam Infotech</p>
         </div>
 
         <?php if ($success): ?>

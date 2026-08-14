@@ -1,11 +1,9 @@
 <?php 
 include_once("../model/UserModel.php"); 
 include_once("../model/LeaveCreditModel.php");
+include_once("includes/security.php");
 
-if (!isset($_SESSION['officeUserName'])) {
-    header("Location: ../index.php");
-    exit();
-}
+checkAuthenticated();
 
 $userCode = isset($_SESSION['officeUserCode']) ? $_SESSION['officeUserCode'] : (isset($_SESSION['officeUserName']) ? $_SESSION['officeUserName'] : '');
 $empType = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
@@ -246,27 +244,9 @@ $annualSummary = $objCredit->getBalanceSummary($userCode, 2);
                                 <?php unset($_SESSION['UserInfoUpdated']); ?>
                             <?php endif; ?>
 
-                            <form role="form" action="../controller/UserController.php" method="post">
-                                <div class="row g-3 mb-3">
-                                    <div class="col-6 col-md-3">
-                                        <label class="form-label text-muted">Gender</label>
-                                        <div class="fw-semibold"><?php echo htmlspecialchars($userData['eGender']); ?></div>
-                                    </div>
-                                    <div class="col-6 col-md-3">
-                                        <label class="form-label text-muted">Blood Group</label>
-                                        <div class="fw-semibold text-danger"><i class="bi bi-droplet-fill me-1"></i><?php echo htmlspecialchars($userData['bName']); ?></div>
-                                    </div>
-                                    <div class="col-6 col-md-3">
-                                        <label class="form-label text-muted">Date of Birth</label>
-                                        <div class="fw-semibold"><?php echo htmlspecialchars($userData['eDateOfBirth']); ?></div>
-                                    </div>
-                                    <div class="col-6 col-md-3">
-                                        <label class="form-label text-muted">Office Phone</label>
-                                        <div class="fw-semibold"><?php echo htmlspecialchars($userData['ePhoneNumberOffice']); ?></div>
-                                    </div>
-                                </div>
-
-                                <hr class="my-3 opacity-25">
+                             <form role="form" action="../controller/UserController.php" method="post">
+                                 <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
+                                 <!-- Only Phone Number, Address, and Password are collected and updated by the user -->
 
                                 <div class="row g-3 mb-3">
                                     <div class="col-12 col-md-6">
@@ -280,8 +260,8 @@ $annualSummary = $objCredit->getBalanceSummary($userCode, 2);
                                 </div>
 
                                 <div class="mb-4">
-                                    <label for="userPassword" class="form-label">Account Password</label>
-                                    <input type="password" class="form-control" value="<?php echo htmlspecialchars($userData['ePassword']); ?>" name="userPassword" id="userPassword" required>
+                                     <label class="form-label font-heading fw-semibold">Account Password</label>
+                                     <input type="password" class="form-control" value="" name="userPassword" id="userPassword" placeholder="Leave blank to keep existing password">
                                 </div>
 
                                 <button type="submit" name="btnUserInfoUpdate" class="btn btn-primary-kuberam py-2.5 px-4 font-heading fw-semibold">

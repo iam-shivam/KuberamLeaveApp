@@ -105,6 +105,11 @@ p, span, label, div {
   max-height: 54px;
   width: auto;
   object-fit: contain;
+  transition: filter 0.2s ease;
+}
+
+[data-bs-theme="dark"] .auth-logo {
+  filter: invert(1) hue-rotate(180deg) brightness(1.15) contrast(1.05);
 }
 
 /* Main Layout Structure */
@@ -135,17 +140,21 @@ p, span, label, div {
 }
 
 #app-sidebar .sidebar-header {
-  padding: 1.25rem 1.5rem;
+  height: 70px;
+  padding: 0.5rem 1.5rem;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 #app-sidebar.collapsed .sidebar-header {
-  padding: 1.25rem 0.5rem;
-  align-items: center;
-  justify-content: center;
+  height: 70px !important;
+  padding: 0 !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 #app-sidebar.collapsed .sidebar-brand-text {

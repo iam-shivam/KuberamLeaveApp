@@ -1,15 +1,8 @@
 <?php 
-include("../model/EmployeeModel.php"); 
+include_once("../model/EmployeeModel.php"); 
+include_once("includes/security.php");
 
-if (!isset($_SESSION['officeUserName'])) {
-    header("Location: ../index.php");
-    exit();
-}
-
-if ($_SESSION['empType'] != 1 && $_SESSION['empType'] != 2) {
-    header("Location: LeaveApplication.php");
-    exit();
-}
+checkRoles([1, 2]);
 
 $pageTitle = "Kuberam Infotech | Employee Leave History";
 $pageHeaderTitle = "User Leave History & Summary";

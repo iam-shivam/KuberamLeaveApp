@@ -24,6 +24,125 @@ class HolidayModel extends DbOperation
     }
 
     /**
+     * Parse the saturday_holiday_weeks system setting into a sorted, deduplicated
+     * array of integers in range [1,5].
+     *
+     * Accepts a comma-separated string like "1,3,5".
+     * Invalid tokens and values outside 1–5 are discarded; duplicates are removed.
+     *
+     * Three distinct cases:
+     *   • Key absent from DB   → fallback default [1,3,5]  (never configured)
+     *   • Stored as ""         → [] returned    (admin explicitly set all Saturdays working)
+     *   • Stored as "0,xyz"    → fallback [1,3,5] (all tokens invalid, treat as unconfigured)
+     *   • Stored as "1,3,5"   → [1,3,5] returned (normal case)
+     *
+     * @return int[]
+     */
+    private function parseSaturdayHolidayWeeks()
+    {
+        $sentinel   = '__NOT_SET__';
+        $objSetting = new SystemSetting();
+        $raw        = $objSetting->getSetting('saturday_holiday_weeks', $sentinel);
+
+        // Key has never been written to the database → use the default schedule
+        if ($raw === $sentinel) {
+            return [1, 3, 5];
+        }
+
+        // Admin explicitly saved an empty value → all Saturdays are working days
+        if ($raw === '') {
+            return [];
+        }
+
+        // Parse valid tokens
+        $weeks = [];
+        foreach (explode(',', $raw) as $token) {
+            $val = intval(trim($token));
+            if ($val >= 1 && $val <= 5) {
+                $weeks[] = $val;
+            }
+        }
+
+        // Remove duplicates, sort ascending
+        $weeks = array_unique($weeks);
+        sort($weeks);
+
+        // If every stored token was invalid, treat the record as unconfigured
+        if (empty($weeks)) {
+            return [1, 3, 5];
+        }
+
+        return $weeks;
+    }
+
+    /**
+     * Determine the reason a specific date is a holiday (if any).
+     *
+     * Evaluation order (highest precedence first):
+     *   1. Sunday          → always SUNDAY
+     *   2. Company holiday → PUBLIC_HOLIDAY (explicit date overrides recurring Saturday schedule)
+     *   3. Saturday week   → HOLIDAY_SATURDAY if the week number is in saturday_holiday_weeks setting
+     *   4. Otherwise       → WORKING
+     *
+     * Returns: 'SUNDAY' | 'PUBLIC_HOLIDAY' | 'HOLIDAY_SATURDAY' | 'WORKING'
+     *
+     * @param string     $dateStr             Any strtotime()-parseable date string.
+     * @param array|null $companyHolidaysArray Pre-fetched list of 'Y-m-d' holiday date strings,
+     *                                         or null to fetch from DB automatically.
+     */
+    public function getHolidayReason($dateStr, $companyHolidaysArray = null)
+    {
+        $time = strtotime($dateStr);
+        if (!$time) return 'WORKING';
+
+        $dayOfWeek = date('w', $time); // 0 = Sunday … 6 = Saturday
+
+        // 1. Sunday is always a non-working day
+        if ($dayOfWeek == 0) {
+            return 'SUNDAY';
+        }
+
+        $dateFormatted = date('Y-m-d', $time);
+
+        // Lazy-load company holidays when not pre-fetched
+        if ($companyHolidaysArray === null) {
+            $companyHolidaysArray = [];
+            $holidaysResult = $this->getAllHolidays();
+            if ($holidaysResult) {
+                while ($hRow = mysqli_fetch_array($holidaysResult)) {
+                    $companyHolidaysArray[] = $hRow['holiday_date'];
+                }
+            }
+        }
+
+        // 2. Explicit company holiday — takes precedence over the recurring Saturday schedule
+        if (in_array($dateFormatted, $companyHolidaysArray)) {
+            return 'PUBLIC_HOLIDAY';
+        }
+
+        // 3. Saturday — check against the configured office schedule
+        if ($dayOfWeek == 6) {
+            $dayOfMonth     = intval(date('j', $time));
+            $saturdayNumber = (int) ceil($dayOfMonth / 7);
+
+            $holidayWeeks = $this->parseSaturdayHolidayWeeks();
+            if (in_array($saturdayNumber, $holidayWeeks)) {
+                return 'HOLIDAY_SATURDAY';
+            }
+        }
+
+        return 'WORKING';
+    }
+
+    /**
+     * Check if a specific date is a holiday
+     */
+    public function isHolidayDate($dateStr, $companyHolidaysArray = null)
+    {
+        return $this->getHolidayReason($dateStr, $companyHolidaysArray) !== 'WORKING';
+    }
+
+    /**
      * Calculate net chargeable leave days between two dates excluding holidays (if enabled in settings)
      */
     public function calculateNetLeaveDays($fromDateStr, $toDateStr)
@@ -39,7 +158,6 @@ class HolidayModel extends DbOperation
         $objSetting = new SystemSetting();
         $excludeHolidays = ($objSetting->getSetting('exclude_holidays_from_leave_days', '1') == '1');
 
-        // Fetch all holiday dates into array
         $holidayDates = [];
         if ($excludeHolidays) {
             $holidaysResult = $this->getAllHolidays();
@@ -55,12 +173,15 @@ class HolidayModel extends DbOperation
 
         while ($current <= $toTime) {
             $currentDateStr = date('Y-m-d', $current);
-            // Check if current date is in registered holiday dates
-            if ($excludeHolidays && in_array($currentDateStr, $holidayDates)) {
-                // Exclude company holiday
+            
+            if ($excludeHolidays) {
+                if (!$this->isHolidayDate($currentDateStr, $holidayDates)) {
+                    $chargeableDays++;
+                }
             } else {
                 $chargeableDays++;
             }
+            
             $current = strtotime('+1 day', $current);
         }
 

@@ -9,20 +9,14 @@
 		//-----------------------Method for Create a new Department
 		function dbCreateDptQuery($dptName,$userCodeWhoCreateDpt)
 		{
-			$objDbOperation = new DbOperation();
 			$this->check=0;
-			
-			$columnsName = "`dptName`,`dptEmployeeCodeNumberWhoAddDept`";												//database column name
-			$tablesName = "`employeedepartment`"; 																		//database table name
-			$conditions = "'".$dptName."','".$userCodeWhoCreateDpt."'";													// conditions, what we want to apply
-			$result = $objDbOperation->dbInsert($columnsName,$tablesName,$conditions);
-			//var_dump($result);
+			$sql = "INSERT INTO `employeedepartment` (`dptName`, `dptEmployeeCodeNumberWhoAddDept`) VALUES (?, ?)";
+			$result = $this->executePrepared($sql, "ss", [$dptName, $userCodeWhoCreateDpt]);
 			if($result)
 			{
 				$this->CreatedOrNot = 1;
 				$this->check = 1;				
 			}
-			//This if statement will execute For not creation department
 			if($this->check==0)
 			{
 				$this->CreatedOrNot=0;

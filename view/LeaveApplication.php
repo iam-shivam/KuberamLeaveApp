@@ -43,11 +43,11 @@ $allEmployeesRes = $objEmp->getAllEmp();
         <?php include("includes/topbar.php"); ?>
 
         <main id="app-content">
-            <!-- App Alerts / Errors -->
-            <?php if (isset($_SESSION['appError'])): ?>
-                <div class="alert alert-danger border-0 rounded-3 p-3 mb-4 d-flex align-items-center gap-2">
-                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                    <div><?php echo htmlspecialchars($_SESSION['appError']); unset($_SESSION['appError']); ?></div>
+            <!-- App Alerts / Errors (Inline) -->
+            <?php if (isset($_SESSION['appSuccess'])): ?>
+                <div class="alert alert-success border-0 rounded-3 p-3 mb-4 d-flex align-items-center gap-2">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                    <div><?php echo htmlspecialchars($_SESSION['appSuccess']); unset($_SESSION['appSuccess']); ?></div>
                 </div>
             <?php endif; ?>
 
@@ -141,9 +141,16 @@ $allEmployeesRes = $objEmp->getAllEmp();
 
                                 <!-- Final Review Step Form -->
                                 <form role="form" action="../controller/LeaveApplicationController.php" method="post">
+                                    <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
                                     <div class="alert alert-warning border-0 small rounded-3 mb-3">
                                         <i class="bi bi-info-circle-fill me-1"></i> Review details and net chargeable days before final submission.
                                     </div>
+                                    <?php if (isset($_SESSION['appError'])): ?>
+                                        <div class="alert alert-danger border-0 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                                            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                                            <div><?php echo htmlspecialchars($_SESSION['appError']); unset($_SESSION['appError']); ?></div>
+                                        </div>
+                                    <?php endif; ?>
 
                                     <div class="mb-3">
                                         <label class="form-label text-muted small fw-semibold">Applicant</label>
@@ -183,6 +190,7 @@ $allEmployeesRes = $objEmp->getAllEmp();
                             <?php else: ?>
                                 <!-- Initial Application Form -->
                                 <form role="form" action="../controller/LeaveApplicationController.php" method="post">
+                                    <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
                                     <!-- Leave Type Selection -->
                                     <div class="mb-3">
                                         <label class="form-label text-muted small fw-semibold">Select Leave Category</label>
@@ -218,6 +226,13 @@ $allEmployeesRes = $objEmp->getAllEmp();
                                         </div>
                                     </div>
 
+                                    <?php if (isset($_SESSION['appError'])): ?>
+                                        <div class="alert alert-danger border-0 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                                            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                                            <div><?php echo htmlspecialchars($_SESSION['appError']); unset($_SESSION['appError']); ?></div>
+                                        </div>
+                                    <?php endif; ?>
+                                    
                                     <div class="mb-3">
                                         <label for="livAltEmpCode" class="form-label text-muted small fw-semibold">Standby Alternative Colleague</label>
                                         <select name="livAltEmpCode" id="livAltEmpCode" class="form-select" required>
@@ -234,14 +249,9 @@ $allEmployeesRes = $objEmp->getAllEmp();
                                         </select>
                                     </div>
 
-                                    <div class="mb-3">
+                                    <div class="mb-4">
                                         <label for="livReason" class="form-label text-muted small fw-semibold">Reason for Leave</label>
                                         <textarea name="livReason" id="livReason" rows="2" class="form-control" placeholder="Provide reason..." required></textarea>
-                                    </div>
-
-                                    <div class="mb-4">
-                                        <label for="livAddress" class="form-label text-muted small fw-semibold">Emergency Contact Address</label>
-                                        <input type="text" name="livAddress" id="livAddress" class="form-control" placeholder="Address while on leave" required>
                                     </div>
 
                                     <button type="submit" name="btnSubmit" class="btn btn-primary-kuberam w-100 py-2.5 font-heading fw-semibold">
@@ -270,7 +280,8 @@ $allEmployeesRes = $objEmp->getAllEmp();
                                             <th>Leave Type</th>
                                             <th>Period</th>
                                             <th>Days</th>
-                                            <th>Workflow Timeline Status</th>
+                                            <th>Status</th>
+                                            <th>Action</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -280,15 +291,18 @@ $allEmployeesRes = $objEmp->getAllEmp();
                                             while ($hRow = mysqli_fetch_array($userHistoryRes)) {
                                                 $rowCount++;
                                                 $leaveName = ($hRow['lLeaveId'] == 1) ? 'Sick Leave' : 'Annual Leave';
-                                                
-                                                // Status mapping
-                                                $statusBadge = '<span class="badge-status pending"><i class="bi bi-clock me-1"></i>Pending Review</span>';
+                                                $isPending     = ($hRow['lIsApproved'] == 0 && $hRow['lIsRecomanded'] == 0);
+                                                $isRecommended = ($hRow['lIsApproved'] == 0 && $hRow['lIsRecomanded'] == 1);
+
+                                                // Status badge
                                                 if ($hRow['lIsApproved'] == 1) {
                                                     $statusBadge = '<span class="badge-status approved"><i class="bi bi-check-circle-fill me-1"></i>Approved</span>';
                                                 } elseif ($hRow['lIsApproved'] == -1) {
                                                     $statusBadge = '<span class="badge-status rejected"><i class="bi bi-x-circle-fill me-1"></i>Declined</span>';
-                                                } elseif ($hRow['lIsRecomanded'] == 1) {
+                                                } elseif ($isRecommended) {
                                                     $statusBadge = '<span class="badge-status info"><i class="bi bi-hand-thumbs-up-fill me-1"></i>Recommended</span>';
+                                                } else {
+                                                    $statusBadge = '<span class="badge-status pending"><i class="bi bi-clock me-1"></i>Pending Review</span>';
                                                 }
                                         ?>
                                                 <tr>
@@ -297,6 +311,22 @@ $allEmployeesRes = $objEmp->getAllEmp();
                                                     <td class="small fw-medium"><?php echo htmlspecialchars($hRow['lLeaveFromDate']); ?> to <?php echo htmlspecialchars($hRow['lLeaveToDate']); ?></td>
                                                     <td class="fw-bold"><?php echo htmlspecialchars($hRow['lTotalLeaveDays']); ?> Days</td>
                                                     <td><?php echo $statusBadge; ?></td>
+                                                    <td>
+                                                        <?php if ($isPending): ?>
+                                                            <form method="post" action="../controller/LeaveApplicationController.php" class="withdraw-form" style="display:inline;">
+                                                                <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
+                                                                <input type="hidden" name="btnWithdrawLeave" value="<?php echo intval($hRow['lId']); ?>">
+                                                                <button type="button"
+                                                                        class="btn btn-sm btn-outline-danger btn-withdraw"
+                                                                        data-from="<?php echo htmlspecialchars($hRow['lLeaveFromDate']); ?>"
+                                                                        data-to="<?php echo htmlspecialchars($hRow['lLeaveToDate']); ?>">
+                                                                    <i class="bi bi-x-circle me-1"></i>Withdraw
+                                                                </button>
+                                                            </form>
+                                                        <?php else: ?>
+                                                            <span class="text-muted small">—</span>
+                                                        <?php endif; ?>
+                                                    </td>
                                                 </tr>
                                         <?php
                                             }
@@ -305,7 +335,7 @@ $allEmployeesRes = $objEmp->getAllEmp();
 
                                         <?php if ($rowCount == 0): ?>
                                             <tr>
-                                                <td colspan="5" class="p-0">
+                                                <td colspan="6" class="p-0">
                                                     <div class="empty-state">
                                                         <i class="bi bi-inbox empty-state-icon"></i>
                                                         <div class="empty-state-title">No Leave Applications</div>
@@ -324,5 +354,186 @@ $allEmployeesRes = $objEmp->getAllEmp();
         </main>
     </div>
 </div>
+
+<!-- Withdraw Confirmation Modal -->
+<div id="withdrawModal" class="kuberam-modal-overlay">
+    <div class="kuberam-modal-card">
+        <div class="kuberam-modal-header">
+            <div class="kuberam-modal-icon-wrap danger">
+                <i class="bi bi-trash3-fill"></i>
+            </div>
+            <div>
+                <div class="kuberam-modal-title">Withdraw Leave Application?</div>
+                <div class="kuberam-modal-subtitle">This action cannot be undone.</div>
+            </div>
+        </div>
+        <p id="withdrawModalBody" class="kuberam-modal-body"></p>
+        <div class="kuberam-modal-footer">
+            <button id="withdrawCancelBtn" class="kuberam-modal-btn cancel">
+                <i class="bi bi-x-lg me-1"></i>Cancel
+            </button>
+            <button id="withdrawConfirmBtn" class="kuberam-modal-btn danger">
+                <i class="bi bi-trash3 me-1"></i>Yes, Withdraw
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+/* ── Theme-aware Kuberam Modal ──────────────────────────────── */
+.kuberam-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+.kuberam-modal-overlay.active {
+    display: flex;
+}
+.kuberam-modal-card {
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: 20px;
+    padding: 2rem;
+    max-width: 440px;
+    width: 100%;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.25);
+    animation: kuberamModalIn .22s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes kuberamModalIn {
+    from { opacity:0; transform: scale(.92) translateY(-12px); }
+    to   { opacity:1; transform: scale(1)   translateY(0); }
+}
+.kuberam-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+.kuberam-modal-icon-wrap {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+}
+.kuberam-modal-icon-wrap.danger {
+    background: rgba(239,68,68,.12);
+    color: var(--kuberam-rose, #ef4444);
+}
+.kuberam-modal-title {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--app-text);
+    line-height: 1.3;
+}
+.kuberam-modal-subtitle {
+    font-size: .8rem;
+    color: var(--app-text-muted);
+    margin-top: 2px;
+}
+.kuberam-modal-body {
+    font-size: .9rem;
+    color: var(--app-text-muted);
+    line-height: 1.6;
+    margin: 0 0 1.5rem 0;
+    padding: 1rem;
+    background: var(--app-surface-hover);
+    border-radius: 10px;
+    border: 1px solid var(--app-border-subtle);
+}
+.kuberam-modal-footer {
+    display: flex;
+    gap: .75rem;
+    justify-content: flex-end;
+}
+.kuberam-modal-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: .55rem 1.4rem;
+    border-radius: 10px;
+    font-family: var(--font-heading);
+    font-weight: 600;
+    font-size: .875rem;
+    cursor: pointer;
+    border: none;
+    transition: all .18s ease;
+}
+.kuberam-modal-btn.cancel {
+    background: var(--app-surface-hover);
+    color: var(--app-text);
+    border: 1px solid var(--app-border);
+}
+.kuberam-modal-btn.cancel:hover {
+    background: var(--app-border);
+}
+.kuberam-modal-btn.danger {
+    background: var(--kuberam-rose, #ef4444);
+    color: #fff;
+}
+.kuberam-modal-btn.danger:hover {
+    background: #dc2626;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(239,68,68,.35);
+}
+</style>
+
+<script>
+(function () {
+    const modal      = document.getElementById('withdrawModal');
+    const modalBody  = document.getElementById('withdrawModalBody');
+    const confirmBtn = document.getElementById('withdrawConfirmBtn');
+    const cancelBtn  = document.getElementById('withdrawCancelBtn');
+    let pendingForm  = null;
+
+    function openModal(form, from, to) {
+        pendingForm = form;
+        modalBody.textContent = 'You are about to withdraw your leave application from ' + from + ' to ' + to + '. Are you sure you want to proceed?';
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+        modal.classList.remove('active');
+        document.body.style.overflow = '';
+        pendingForm = null;
+    }
+
+    document.querySelectorAll('.btn-withdraw').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            openModal(
+                btn.closest('.withdraw-form'),
+                btn.dataset.from,
+                btn.dataset.to
+            );
+        });
+    });
+
+    confirmBtn.addEventListener('click', function () {
+        if (pendingForm) pendingForm.submit();
+        closeModal();
+    });
+
+    cancelBtn.addEventListener('click', closeModal);
+
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('active')) closeModal();
+    });
+})();
+</script>
 
 <?php include("includes/footer.php"); ?>

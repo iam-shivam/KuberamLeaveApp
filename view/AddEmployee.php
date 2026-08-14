@@ -1,15 +1,8 @@
 <?php 
-include("../model/EmployeeModel.php"); 
+include_once("../model/EmployeeModel.php"); 
+include_once("includes/security.php");
 
-if (!isset($_SESSION['officeUserName'])) {
-    header("Location: ../index.php");
-    exit();
-}
-
-if ($_SESSION['empType'] != 1 && $_SESSION['empType'] != 2) {
-    header("Location: LeaveApplication.php");
-    exit();
-}
+checkRoles([1]);
 
 $pageTitle = "Kuberam Infotech | Add New Employee";
 $pageHeaderTitle = "Add New Employee Account";
@@ -104,23 +97,58 @@ function generateCredentials() {
                                 <small class="text-muted">Fill out organizational role, credentials, and contact details</small>
                             </div>
 
-                            <a href="ListEmployee.php" class="btn btn-light border btn-sm font-heading">
-                                <i class="bi bi-arrow-left me-1"></i> Back to Employee Directory
+                            <a href="ListEmployee.php" class="btn btn-outline-secondary btn-sm font-heading d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-arrow-left"></i> Back to Employee Directory
                             </a>
                         </div>
 
                         <div class="card-body-modern">
-                            <?php if (isset($_SESSION['msgForEmpCreate']) && $_SESSION['msgForEmpCreate'] == 1): ?>
-                                <div class="alert alert-success border-0 rounded-3 mb-4 d-flex align-items-center gap-3 p-3">
-                                    <i class="bi bi-check-circle-fill fs-3 text-success flex-shrink-0"></i>
-                                    <div>
-                                        <h6 class="fw-bold mb-1">Employee Profile Created Successfully!</h6>
-                                        <div class="small">
-                                            A welcome email with login credentials, Employee ID, temporary password, and login portal link was dispatched to 
-                                            <strong class="text-decoration-underline"><?php echo isset($_SESSION['msgEmpEmailSent']) ? htmlspecialchars($_SESSION['msgEmpEmailSent']) : 'the employee email'; ?></strong>.
+                            <?php if (isset($_SESSION['msgForEmpCreate'])): ?>
+                                <?php if ($_SESSION['msgForEmpCreate'] == 1): ?>
+                                    <div class="alert alert-success border-0 rounded-3 mb-4 d-flex align-items-center gap-3 p-3">
+                                        <i class="bi bi-check-circle-fill fs-3 text-success flex-shrink-0"></i>
+                                        <div>
+                                            <h6 class="fw-bold mb-1">Employee Profile Created Successfully!</h6>
+                                            <div class="small">
+                                                A welcome email with login credentials, Employee ID, temporary password, and login portal link was dispatched to 
+                                                <strong class="text-decoration-underline"><?php echo isset($_SESSION['msgEmpEmailSent']) ? htmlspecialchars($_SESSION['msgEmpEmailSent']) : 'the employee email'; ?></strong>.
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
+                                <?php elseif ($_SESSION['msgForEmpCreate'] == 2): ?>
+                                    <div class="alert alert-warning border-0 rounded-3 mb-4 d-flex align-items-center gap-3 p-3">
+                                        <i class="bi bi-exclamation-triangle-fill fs-3 text-warning flex-shrink-0"></i>
+                                        <div>
+                                            <h6 class="fw-bold mb-1">Employee Profile Created but Email Dispatch Failed!</h6>
+                                            <div class="small">
+                                                Employee profile was created successfully, but the welcome email could not be sent to 
+                                                <strong class="text-decoration-underline"><?php echo isset($_SESSION['msgEmpEmailSent']) ? htmlspecialchars($_SESSION['msgEmpEmailSent']) : 'the employee email'; ?></strong>. 
+                                                Please check the SMTP mail server configurations in <a href="SystemSettings.php" class="alert-link text-decoration-underline">System Settings</a> or check the error log in <code class="bg-body-secondary px-1 py-0.5 rounded text-dark">logs/email_dispatch.log</code>.
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php elseif ($_SESSION['msgForEmpCreate'] == 3): ?>
+                                    <div class="alert alert-info border-0 rounded-3 mb-4 d-flex align-items-center gap-3 p-3">
+                                        <i class="bi bi-info-circle-fill fs-3 text-info flex-shrink-0"></i>
+                                        <div>
+                                            <h6 class="fw-bold mb-1">Employee Profile Created (Email Notifications Disabled)</h6>
+                                            <div class="small">
+                                                Employee profile was created successfully, but email notifications are currently disabled in <a href="SystemSettings.php" class="alert-link text-decoration-underline">System Settings</a>. 
+                                                The credentials were not emailed to <strong class="text-decoration-underline"><?php echo isset($_SESSION['msgEmpEmailSent']) ? htmlspecialchars($_SESSION['msgEmpEmailSent']) : 'the employee email'; ?></strong>.
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php elseif ($_SESSION['msgForEmpCreate'] == 0): ?>
+                                    <div class="alert alert-danger border-0 rounded-3 mb-4 d-flex align-items-center gap-3 p-3">
+                                        <i class="bi bi-x-circle-fill fs-3 text-danger flex-shrink-0"></i>
+                                        <div>
+                                            <h6 class="fw-bold mb-1">Failed to Create Employee Profile!</h6>
+                                            <div class="small">
+                                                An error occurred while writing to the database. Please verify inputs and try again.
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
                                 <?php 
                                 unset($_SESSION['msgForEmpCreate']); 
                                 unset($_SESSION['msgEmpEmailSent']);
@@ -164,10 +192,22 @@ function generateCredentials() {
                                     </div>
                                 </div>
 
-                                <!-- Section 2: Account Access Credentials & Email Dispatch Notice -->
+                                <div class="row g-3 mb-4">
+                                    <div class="col-12 col-md-6">
+                                        <label for="empFirstName" class="form-label">First Name</label>
+                                        <input type="text" class="form-control" placeholder="Enter first name..." name="empFirstName" id="empFirstName" required>
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="empLastName" class="form-label">Last Name</label>
+                                        <input type="text" class="form-control" placeholder="Enter last name..." name="empLastName" id="empLastName" required>
+                                    </div>
+                                </div>
+
+                                <!-- Section 3: Account Access Credentials & Email Dispatch Notice -->
                                 <div class="d-flex align-items-center justify-content-between mb-3">
                                     <h6 class="font-heading fw-bold text-primary m-0">
-                                        <i class="bi bi-shield-lock me-1"></i>2. System Credentials & Auto-Generator
+                                        <i class="bi bi-shield-lock me-1"></i>3. System Credentials & Auto-Generator
                                     </h6>
                                     <button type="button" onclick="generateCredentials()" class="btn btn-outline-primary btn-sm font-heading d-inline-flex align-items-center gap-1">
                                         <i class="bi bi-magic"></i> Auto-Generate Credentials
@@ -205,77 +245,10 @@ function generateCredentials() {
                                     </div>
                                 </div>
 
-                                <!-- Section 3: Personal Details -->
-                                <h6 class="font-heading fw-bold text-primary mb-3">
-                                    <i class="bi bi-person me-1"></i>3. Personal Information
-                                </h6>
-                                <div class="row g-3 mb-4">
-                                    <div class="col-12 col-md-6">
-                                        <label for="empFirstName" class="form-label">First Name</label>
-                                        <input type="text" class="form-control" placeholder="First Name..." name="empFirstName" id="empFirstName" required>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label for="empLastName" class="form-label">Last Name</label>
-                                        <input type="text" class="form-control" placeholder="Last Name..." name="empLastName" id="empLastName" required>
-                                    </div>
-
-                                    <div class="col-12 col-md-4">
-                                        <label for="empDoB" class="form-label">Date of Birth</label>
-                                        <input type="date" class="form-control" name="empDoB" id="empDoB" required>
-                                    </div>
-
-                                    <div class="col-12 col-md-4">
-                                        <label for="empBloodGroup" class="form-label">Blood Group</label>
-                                        <select class="form-select" name="empBloodGroup" id="empBloodGroup" required>
-                                            <option value="">Select Blood Group...</option>
-                                            <?php
-                                            if ($bloodResult && ($bloodResult instanceof mysqli_result || is_object($bloodResult))) {
-                                                while ($bloodRow = mysqli_fetch_array($bloodResult)) {
-                                                    echo "<option value='".$bloodRow['bId']."'>".htmlspecialchars($bloodRow['bName'])."</option>";
-                                                }
-                                            }
-                                            ?>
-                                        </select>
-                                    </div>
-
-                                    <div class="col-12 col-md-4">
-                                        <label for="empGender" class="form-label">Gender</label>
-                                        <select class="form-select" name="empGender" id="empGender" required>
-                                            <option value="Male">Male</option>
-                                            <option value="Female">Female</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <!-- Section 4: Contact Details -->
-                                <h6 class="font-heading fw-bold text-primary mb-3">
-                                    <i class="bi bi-telephone me-1"></i>4. Contact & Address
-                                </h6>
-                                <div class="row g-3 mb-4">
-                                    <div class="col-12 col-md-6">
-                                        <label for="empPhoneNumPersonal" class="form-label">Personal Phone Number</label>
-                                        <input type="text" class="form-control" placeholder="Personal phone number..." name="empPhoneNumPersonal" id="empPhoneNumPersonal" required>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label for="empPhoneNumOffice" class="form-label">Office Phone Number</label>
-                                        <input type="text" class="form-control" placeholder="Office extension / phone..." name="empPhoneNumOffice" id="empPhoneNumOffice" required>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label for="empParmanentAddress" class="form-label">Permanent Address</label>
-                                        <textarea class="form-control" rows="2" placeholder="Permanent residence address..." name="empParmanentAddress" id="empParmanentAddress" required></textarea>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label for="empPresentAddress" class="form-label">Present Address</label>
-                                        <textarea class="form-control" rows="2" placeholder="Current living address..." name="empPresentAddress" id="empPresentAddress" required></textarea>
-                                    </div>
-                                </div>
-
                                 <div class="pt-3 border-top d-flex justify-content-end gap-2">
-                                    <a href="ListEmployee.php" class="btn btn-light border px-4 font-heading">Cancel</a>
+                                    <a href="ListEmployee.php" class="btn btn-outline-secondary px-4 font-heading d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-x-lg"></i> Cancel
+                                    </a>
                                     <button type="submit" name="btnSubmit" class="btn btn-primary-kuberam px-4 font-heading fw-semibold">
                                         <i class="bi bi-person-check-fill me-1"></i> Create Employee Account
                                     </button>

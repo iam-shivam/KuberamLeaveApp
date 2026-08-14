@@ -1,16 +1,22 @@
-<?php include("../model/UserModel.php")?>
 <?php
+include_once("../model/UserModel.php");
+include_once("../view/includes/security.php");
 
-	if (isset($_POST['btnUserInfoUpdate']))
-	{
+checkAuthenticated();
+verifyCsrfToken();
+
+if (isset($_POST['btnUserInfoUpdate']))
+{
 		$officeUserCode = $_SESSION['officeUserName'];
 		$userPersonalPhoneNumber = $_POST["userPersonalPhoneNumber"];
 		$userPresentAddress = $_POST["userPresentAddress"];
-		$userPassword = $_POST["userPassword"];
-		
-		//echo "<br/> User code : ".$officeUserCode."<br/> Personal Number : ".$userPersonalPhoneNumber."<br/> Present Address : ".$userPresentAddress."<br/> Password : ".$userPassword;
 		
 		$objUser = new User();
+		$resultForUser = $objUser->getUserInformation();
+		$userData = mysqli_fetch_array($resultForUser);
+		
+		$userPassword = (isset($_POST["userPassword"]) && $_POST["userPassword"] !== '') ? $_POST["userPassword"] : $userData['ePassword'];
+		
 		$objUser->dbUserInfoUpdate($officeUserCode,$userPersonalPhoneNumber,$userPresentAddress,$userPassword);
 		
 		if($objUser->CreatedOrNot)

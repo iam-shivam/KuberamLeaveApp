@@ -24,20 +24,25 @@ if (class_exists('NotificationModel')) {
 <!-- Topbar Header -->
 <header id="app-topbar">
     <div class="d-flex align-items-center gap-3">
-        <button id="sidebar-toggle-btn" class="btn btn-sm btn-light border-0 d-none d-lg-inline-flex align-items-center justify-content-center p-2 rounded-circle" title="Toggle Sidebar">
+        <button id="sidebar-toggle-btn"
+            class="btn btn-sm btn-light border-0 d-none d-lg-inline-flex align-items-center justify-content-center p-2 rounded-circle"
+            style="width: 40px; height: 40px; flex-shrink: 0;" title="Toggle Sidebar">
             <i class="bi bi-list fs-5"></i>
         </button>
 
-        <button id="mobile-sidebar-toggle" class="btn btn-sm btn-light border-0 d-inline-flex d-lg-none align-items-center justify-content-center p-2 rounded-circle" title="Open Navigation">
+        <button id="mobile-sidebar-toggle"
+            class="btn btn-sm btn-light border-0 d-inline-flex d-lg-none align-items-center justify-content-center p-2 rounded-circle"
+            style="width: 40px; height: 40px; flex-shrink: 0;" title="Open Navigation">
             <i class="bi bi-list fs-5"></i>
         </button>
 
         <div class="d-flex align-items-center gap-2">
-            <img src="<?php echo $assetPath; ?>images/KuberamInfotechIcon.png" alt="K" class="brand-logo-icon d-lg-none">
+            <img src="<?php echo $assetPath; ?>images/KuberamInfotechIcon.png" alt="K"
+                class="brand-logo-icon d-lg-none">
             <h5 class="m-0 font-heading fw-bold text-truncate" style="max-width: 260px; font-size: 1.1rem;">
                 <?php echo isset($pageHeaderTitle) ? htmlspecialchars($pageHeaderTitle) : 'Kuberam Infotech Portal'; ?>
             </h5>
-            <span class="badge bg-primary text-white rounded-pill px-2.5 py-1 small fw-semibold ms-1 d-none d-sm-inline-block">v2.0 Enterprise</span>
+            <!-- <span class="badge bg-primary text-white rounded-pill px-2.5 py-1 small fw-semibold ms-1 d-none d-sm-inline-block">v2.0 Enterprise</span> -->
         </div>
     </div>
 
@@ -45,10 +50,15 @@ if (class_exists('NotificationModel')) {
     <div class="d-flex align-items-center gap-2 gap-sm-3">
         <!-- Notification Center Dropdown -->
         <div class="dropdown">
-            <button class="btn btn-light border-0 rounded-circle position-relative d-flex align-items-center justify-content-center p-2" style="width: 40px; height: 40px;" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notification Center">
+            <button
+                class="btn btn-light border-0 rounded-circle position-relative d-flex align-items-center justify-content-center p-2"
+                style="width: 40px; height: 40px;" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                title="Notification Center">
                 <i class="bi bi-bell-fill text-body-secondary fs-5"></i>
                 <?php if ($unreadCount > 0): ?>
-                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-light" style="font-size: 0.65rem;">
+                    <span
+                        class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-light"
+                        style="font-size: 0.65rem;">
                         <?php echo $unreadCount; ?>
                     </span>
                 <?php endif; ?>
@@ -61,10 +71,14 @@ if (class_exists('NotificationModel')) {
                 <div class="p-2" style="max-height: 300px; overflow-y: auto;">
                     <?php if ($notificationsRes && mysqli_num_rows($notificationsRes) > 0): ?>
                         <?php while ($nRow = mysqli_fetch_array($notificationsRes)): ?>
-                            <div class="p-2 mb-1 rounded-3 <?php echo ($nRow['is_read'] == 0) ? 'bg-primary-subtle' : 'bg-body-tertiary'; ?> border-bottom border-light">
-                                <div class="fw-semibold small text-primary mb-0.5"><?php echo htmlspecialchars($nRow['title']); ?></div>
-                                <div class="small text-body text-truncate"><?php echo htmlspecialchars($nRow['message']); ?></div>
-                                <div class="text-muted" style="font-size: 0.7rem;"><?php echo date('M d, H:i', strtotime($nRow['created_at'])); ?></div>
+                            <div
+                                class="p-2 mb-1 rounded-3 <?php echo ($nRow['is_read'] == 0) ? 'bg-primary-subtle' : 'bg-body-tertiary'; ?> border-bottom border-light">
+                                <div class="fw-semibold small text-primary mb-0.5">
+                                    <?php echo htmlspecialchars($nRow['title']); ?></div>
+                                <div class="small text-body text-truncate"><?php echo htmlspecialchars($nRow['message']); ?>
+                                </div>
+                                <div class="text-muted" style="font-size: 0.7rem;">
+                                    <?php echo date('M d, H:i', strtotime($nRow['created_at'])); ?></div>
                             </div>
                         <?php endwhile; ?>
                     <?php else: ?>
@@ -78,18 +92,23 @@ if (class_exists('NotificationModel')) {
         </div>
 
         <!-- Theme Toggle Button -->
-        <button id="theme-toggle-btn" class="btn btn-light border-0 rounded-circle d-flex align-items-center justify-content-center p-2" style="width: 40px; height: 40px;" title="Switch Theme">
+        <button id="theme-toggle-btn"
+            class="btn btn-light border-0 rounded-circle d-flex align-items-center justify-content-center p-2"
+            style="width: 40px; height: 40px;" title="Switch Theme">
             <i class="bi bi-moon-stars-fill text-body-secondary fs-5"></i>
         </button>
 
         <!-- User Profile Dropdown -->
         <div class="dropdown">
-            <button class="btn btn-light border-0 rounded-pill d-flex align-items-center gap-2 p-1 pe-3" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 34px; height: 34px; font-size: 0.875rem;">
+            <button class="btn btn-light border-0 rounded-pill d-flex align-items-center gap-2 p-1 pe-3" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                    style="width: 34px; height: 34px; font-size: 0.875rem;">
                     <?php echo strtoupper(substr($userName, 0, 1)); ?>
                 </div>
                 <div class="text-start d-none d-sm-block">
-                    <div class="fw-semibold lh-1" style="font-size: 0.875rem;"><?php echo htmlspecialchars($userName); ?></div>
+                    <div class="fw-semibold lh-1" style="font-size: 0.875rem;">
+                        <?php echo htmlspecialchars($userName); ?></div>
                     <small class="text-muted" style="font-size: 0.725rem;"><?php echo $roleLabel; ?></small>
                 </div>
                 <i class="bi bi-chevron-down text-muted small ms-1"></i>
@@ -109,9 +128,12 @@ if (class_exists('NotificationModel')) {
                         <i class="bi bi-calendar-event text-primary"></i> Apply Leave
                     </a>
                 </li>
-                <li><hr class="dropdown-divider"></li>
                 <li>
-                    <a class="dropdown-item d-flex align-items-center gap-2 py-2 text-danger" href="../controller/LogoutController.php">
+                    <hr class="dropdown-divider">
+                </li>
+                <li>
+                    <a class="dropdown-item d-flex align-items-center gap-2 py-2 text-danger"
+                        href="../controller/LogoutController.php">
                         <i class="bi bi-box-arrow-right"></i> Sign Out
                     </a>
                 </li>

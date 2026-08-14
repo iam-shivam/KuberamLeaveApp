@@ -14,8 +14,8 @@ if (!isset($_SESSION['officeUserName'])) {
     <div class="auth-card text-center" style="max-width: 480px;">
         <!-- Company Logo Branding -->
         <div class="mb-4">
-            <img src="../assets/images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="auth-logo mb-2">
-            <h4 class="font-heading fw-bold mt-2 mb-1">Set Account Password</h4>
+            <img src="../assets/images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="auth-logo mb-3" style="max-height: 52px; object-fit: contain;">
+            <h4 class="font-heading fw-bold mb-1">Set Account Password</h4>
             <p class="text-muted small">First Login Security Requirement</p>
         </div>
 

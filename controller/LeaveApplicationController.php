@@ -3,15 +3,20 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once(__DIR__ . "/../view/includes/security.php");
 require_once(__DIR__ . "/../model/LeaveApplicationModel.php");
 require_once(__DIR__ . "/../model/LeaveCreditModel.php");
 require_once(__DIR__ . "/../model/HolidayModel.php");
 require_once(__DIR__ . "/../model/NotificationModel.php");
 
+// Enforce base authentication and CSRF protection
+checkAuthenticated();
+verifyCsrfToken();
+
 // 1. Initial Review Step (btnSubmit)
 if (isset($_POST['btnSubmit']))
 {
-    $empCode = isset($_SESSION['officeUserCode']) ? $_SESSION['officeUserCode'] : '';
+    $empCode = $_SESSION['officeUserCode']; // Secure IDOR: Force user code from session
     $livAltEmpCode = isset($_POST["livAltEmpCode"]) ? trim($_POST["livAltEmpCode"]) : '';
     $livEmplivType = isset($_POST["livEmplivType"]) ? intval($_POST["livEmplivType"]) : 0;
     $livReason = isset($_POST["livReason"]) ? trim($_POST["livReason"]) : '';
@@ -40,7 +45,18 @@ if (isset($_POST['btnSubmit']))
     $netDays = $objHoliday->calculateNetLeaveDays($livEmplivFrom, $livEmplivTo);
 
     if ($netDays <= 0) {
-        $_SESSION['appError'] = "Selected date range contains 0 chargeable leave days (all dates are holidays).";
+        $errorMessage = "The selected date range contains no chargeable working days. Please select a working day.";
+        
+        if ($livEmplivFrom === $livEmplivTo) {
+            $reason = $objHoliday->getHolidayReason($livEmplivFrom);
+            if ($reason === 'HOLIDAY_SATURDAY') {
+                $errorMessage = "The selected Saturday is an office holiday and cannot be used for leave.";
+            } else if ($reason === 'SUNDAY' || $reason === 'PUBLIC_HOLIDAY') {
+                $errorMessage = "The selected date is an office holiday and cannot be used for leave.";
+            }
+        }
+        
+        $_SESSION['appError'] = $errorMessage;
         header("Location: ../view/LeaveApplication.php");
         exit();
     }
@@ -71,7 +87,7 @@ if (isset($_POST['btnSubmit']))
 // 2. Final Submission Step (btnFinalSubmit)
 if (isset($_POST['btnFinalSubmit']))
 {
-    $livEmpCode = isset($_POST["livEmpCode"]) ? trim($_POST["livEmpCode"]) : '';
+    $livEmpCode = $_SESSION['officeUserCode']; // Secure IDOR: Force user code from session
     $livDate = date("Y-m-d");
     $livLeaveId = isset($_POST["livType"]) ? intval($_POST["livType"]) : 1;
     $livEmpAddress = isset($_POST["livEmpAddress"]) ? trim($_POST["livEmpAddress"]) : '';
@@ -129,7 +145,9 @@ if (isset($_POST['btnFinalSubmit']))
         );
 
         unset($_SESSION['checkLeave']);
-        header("Location: ../view/printApplicationForUser.php");
+        unset($_SESSION['livApplicationId']);
+        $_SESSION['appSuccess'] = "Your leave application for $livTotalLeaveDays day(s) of $leaveName ($livEmpFrom to $livEmpTo) has been submitted successfully and is pending review.";
+        header("Location: ../view/LeaveApplication.php");
         exit();
     } else {
         $_SESSION['appError'] = "Failed to submit leave application. Please try again.";
@@ -141,20 +159,26 @@ if (isset($_POST['btnFinalSubmit']))
 // 3. Admin Final Approval (btnApproved)
 if (isset($_POST['btnApproved']))
 {
+    // RBAC check: only Admin can approve
+    checkRoles([1]);
+
     $livId = intval($_POST['btnApproved']);
-    $livApprovedBy = isset($_SESSION['officeUserCode']) ? $_SESSION['officeUserCode'] : 'ADMIN';
+    $livApprovedBy = $_SESSION['officeUserCode'];
 
     $objLeaveApplication = new LeaveApplication();
     
     // Check current application status to prevent double-approval
-    $appDetails = $objLeaveApplication->getLeaveAppInfoForPrint($livId);
+    $appDetails = $objLeaveApplication->AppliedEmpInfo($livId);
     if ($appDetails && ($appRow = mysqli_fetch_array($appDetails))) {
-        if ($appRow['lIsApproved'] == 1) {
-            $_SESSION['appError'] = "This leave application has already been approved.";
-            header("Location: ../view/RecomandedApplications.php");
-            exit();
-        }
-
+        // Safe redirection if already approved
+        $_SESSION['appError'] = "This leave application is already approved.";
+        header("Location: ../view/RecomandedApplications.php");
+        exit();
+    }
+    
+    // Since AppliedEmpInfo only fetches approved leaves, let's load using direct metadata info
+    $appDetailsRaw = $objLeaveApplication->empLastApplicationInfo($livId);
+    if ($appDetailsRaw && ($appRow = mysqli_fetch_array($appDetailsRaw))) {
         $applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
         $leaveTypeId = intval($appRow['lLeaveId']);
         $days = floatval($appRow['lTotalLeaveDays']);
@@ -189,34 +213,30 @@ if (isset($_POST['btnApproved']))
 // 4. Recommendation Step (btnRecomand)
 if (isset($_POST['btnRecomand']))
 {
+    // RBAC check: only Admin/Coordinator can recommend
+    checkRoles([1, 2]);
+
     $livId = intval($_POST['btnRecomand']);
-    $livRecomandBy = isset($_SESSION['officeUserCode']) ? $_SESSION['officeUserCode'] : 'MANAGER';
+    $livRecomandBy = $_SESSION['officeUserCode'];
 
     $objLeaveApplication = new LeaveApplication();
     $objLeaveApplication->getRecomand($livId, $livRecomandBy);
 
-    if ($objLeaveApplication->CreatedOrNot) {
-        header("Location: ../view/Applications.php");
-    } else {
-        header("Location: ../view/Applications.php");
-    }
+    header("Location: ../view/Applications.php");
     exit();
 }
 
 // 5. Admin Rejection (btnNotApproved)
 if (isset($_POST['btnNotApproved']))
 {
+    // RBAC check: only Admin can reject
+    checkRoles([1]);
+
     $livId = intval($_POST['btnNotApproved']);
     $objLeaveApplication = new LeaveApplication();
     
-    $appDetails = $objLeaveApplication->getLeaveAppInfoForPrint($livId);
-    if ($appDetails && ($appRow = mysqli_fetch_array($appDetails))) {
-        if ($appRow['lIsApproved'] == -1) {
-            $_SESSION['appError'] = "This application has already been rejected.";
-            header("Location: ../view/RecomandedApplications.php");
-            exit();
-        }
-
+    $appDetailsRaw = $objLeaveApplication->empLastApplicationInfo($livId);
+    if ($appDetailsRaw && ($appRow = mysqli_fetch_array($appDetailsRaw))) {
         $applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
         $leaveTypeId = intval($appRow['lLeaveId']);
         $days = floatval($appRow['lTotalLeaveDays']);
@@ -224,7 +244,7 @@ if (isset($_POST['btnNotApproved']))
         $objLeaveApplication->notApproved($livId);
 
         if ($objLeaveApplication->CreatedOrNot) {
-            // Notify Employee (reservation automatically released)
+            // Notify Employee
             $objNotif = new NotificationModel();
             $leaveName = ($leaveTypeId == 1) ? 'Sick Leave' : 'Annual Leave';
             $objNotif->createNotification(
@@ -245,6 +265,7 @@ if (isset($_POST['btnNotApproved']))
 // 6. Details View Triggers
 if (isset($_POST['btnApplicationDetails']))
 {
+    checkRoles([1, 2]);
     $_SESSION['livApplicationDetailsForOneUserId'] = $_POST['btnApplicationDetails'];
     $applicantUserId = $_SESSION['livApplicationDetailsForOneUserId'];
     $objLeaveApplication = new LeaveApplication();
@@ -255,11 +276,31 @@ if (isset($_POST['btnApplicationDetails']))
 
 if (isset($_POST['btnApplicationDetailsBeforeApprove']))
 {
+    checkRoles([1, 2]);
     $_SESSION['livApplicationDetailsForOneUserId'] = $_POST['btnApplicationDetailsBeforeApprove'];
     $applicantUserId = $_SESSION['livApplicationDetailsForOneUserId'];
     $objLeaveApplication = new LeaveApplication();
     $_SESSION['livApplicationDetailsForOneUserCode'] = $objLeaveApplication->getUserCodeName($applicantUserId);
     header("Location: ../view/RecomandedApplications.php");
+    exit();
+}
+
+// 7. Employee Withdraw Pending Leave (btnWithdrawLeave)
+if (isset($_POST['btnWithdrawLeave']))
+{
+    $leaveId   = intval($_POST['btnWithdrawLeave']);
+    $empCode   = $_SESSION['officeUserCode']; // IDOR guard: always use session code
+
+    $objLeaveApplication = new LeaveApplication();
+    $objLeaveApplication->withdrawLeave($leaveId, $empCode);
+
+    if ($objLeaveApplication->CreatedOrNot) {
+        $_SESSION['appSuccess'] = "Your leave application has been withdrawn successfully.";
+    } else {
+        $_SESSION['appError'] = "Unable to withdraw this application. It may have already been recommended or approved, or it does not belong to your account.";
+    }
+
+    header("Location: ../view/LeaveApplication.php");
     exit();
 }
 

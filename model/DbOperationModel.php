@@ -1,7 +1,6 @@
-<?php include_once("ConnectionModel.php"); ?>
-
 <?php
-	
+include_once("ConnectionModel.php");
+
 	class DbOperation
 	{
 		function dbSelect($columnsName,$tablesName,$conditions)
@@ -233,6 +232,32 @@
 			// conditions, what we want to apply
 			$result = $objDbOperation->dbJoinSingleSelect($columnsName,$tablesName,$conditions);
 			//var_dump($result);
+		}
+
+		function executePrepared($sql, $types = "", $params = [])
+		{
+			$objConnection = new Connection();
+			$objConnection->dbConnection();
+			$con = $objConnection->con;
+			
+			$stmt = mysqli_prepare($con, $sql);
+			if (!$stmt) {
+				die("SQL Preparation failed: " . mysqli_error($con));
+			}
+			
+			if (!empty($params)) {
+				mysqli_stmt_bind_param($stmt, $types, ...$params);
+			}
+			
+			mysqli_stmt_execute($stmt);
+			$result = mysqli_stmt_get_result($stmt);
+			
+			if ($result === false) {
+				$result = mysqli_stmt_affected_rows($stmt) >= 0;
+			}
+			
+			mysqli_stmt_close($stmt);
+			$objConnection->dbCloseConnection();
 			return $result;
 		}
 

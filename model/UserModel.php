@@ -10,38 +10,35 @@
 		
 		function getUserInformation()
 		{
-			$objDbOperation = new DbOperation();
-			$this->check=0;
-			
-			$columnsName = "emp.ePassword,emp.eEmailAddress,emp.ePhoneNumberOffice,emp.ePhoneNumberPersonal,emp.ePresentAddress,emp.eParmanentAddress,emp.eEmployeeCodeNumber,emp.eFirstName,emp.eLastName,emp.eDateOfBirth,emp.eGender,emp.eBloodGroup,bld.bName,dpt.dptName,desi.desiDesignationName";
-			//database column name
-			$tablesName = "employeeinfo emp INNER JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId INNER JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId INNER JOIN employeeblood bld ON emp.eBloodGroup = bld.bId";
-			//database table name
-			$conditions = "WHERE `eEmployeeCodeNumber` = '".$_SESSION['officeUserName']."'";		// conditions, what we want to apply
-			$result = $objDbOperation->dbJoinSingleSelect($columnsName,$tablesName,$conditions);
-
-			return $result;
+			$sql = "SELECT emp.ePassword,emp.eEmailAddress,emp.ePhoneNumberOffice,emp.ePhoneNumberPersonal,emp.ePresentAddress,emp.eParmanentAddress,emp.eEmployeeCodeNumber,emp.eFirstName,emp.eLastName,emp.eDateOfBirth,emp.eGender,emp.eBloodGroup,bld.bName,dpt.dptName,desi.desiDesignationName 
+			        FROM employeeinfo emp 
+			        LEFT JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId 
+			        LEFT JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId 
+			        LEFT JOIN employeeblood bld ON emp.eBloodGroup = bld.bId 
+			        WHERE `eEmployeeCodeNumber` = ?";
+			return $this->executePrepared($sql, "s", [$_SESSION['officeUserName']]);
 		}
 		
 		function dbUserInfoUpdate($officeUserCode,$userPersonalPhoneNumber,$userPresentAddress,$userPassword)
 		{
-			$objDbOperation = new DbOperation();
 			$this->check=0;
+			include_once(__DIR__ . "/../view/includes/security.php");
 			
-			$columnsName = "ePhoneNumberPersonal = ".$userPersonalPhoneNumber.", ePresentAddress = '".$userPresentAddress."', ePassword = '".$userPassword."'";
-			//database column name
-			$tablesName = "employeeinfo";
-			//database table name
-			$conditions = "eEmployeeCodeNumber = '".$officeUserCode."'";
-			// conditions, what we want to apply
-			$result = $objDbOperation->dbUpdate($columnsName,$tablesName,$conditions);
-			//var_dump($result);
+			// Detect if password is already hashed, if not hash it
+			if (password_get_info($userPassword)['algo'] === 0) {
+				$hashedPassword = kuberamHashPassword($userPassword);
+			} else {
+				$hashedPassword = $userPassword;
+			}
+
+			$sql = "UPDATE employeeinfo SET ePhoneNumberPersonal = ?, ePresentAddress = ?, ePassword = ? WHERE eEmployeeCodeNumber = ?";
+			$result = $this->executePrepared($sql, "ssss", [$userPersonalPhoneNumber, $userPresentAddress, $hashedPassword, $officeUserCode]);
+			
 			if($result)
 			{
 				$this->CreatedOrNot = 1;
 				$this->check = 1;				
 			}
-			//This if statement will execute For not creation Employee
 			if($this->check==0)
 			{
 				$this->CreatedOrNot=0;
@@ -50,91 +47,47 @@
 		
 		function leaveDue($livLeaveId)
 		{
-			
-			$objForLeaveDaysRemain = new DbOperation();
-			$result  = $objForLeaveDaysRemain->forLeaveDaysRemain($livLeaveId);
+			$sqlRemain = "SELECT lTotalLeaveDaysRemain FROM employeeleaveapplicationdetails 
+			              WHERE lEmployeeCodeNumberWhoApply = ? AND lLeaveId = ? AND lIsApproved = 1 
+			              ORDER BY lId DESC LIMIT 1";
+			$result = $this->executePrepared($sqlRemain, "si", [$_SESSION['officeUserName'], $livLeaveId]);
 		
-			if (mysqli_fetch_array($result) == null)
+			if ($row = mysqli_fetch_array($result))
 			{
-				$objForLeaveDaysRemain = new DbOperation();
-				$leaveTotal  = $objForLeaveDaysRemain->forLeaveDays($livLeaveId);
-				while($rowTotal = mysqli_fetch_array($leaveTotal))
-				{
-					$livTotalLeaveDaysRemain = $rowTotal['lTotalDays'];
-				}
-				//echo "From If : TotalLeaveDaysRemain = ".$livTotalLeaveDaysRemain."<br/>";
-				return $livTotalLeaveDaysRemain;
+				return $row['lTotalLeaveDaysRemain'];
 			}
 			else
 			{
-				$objForLeaveDaysRemain = new DbOperation();
-				$result  = $objForLeaveDaysRemain->forLeaveDaysRemain($livLeaveId);
-				while($row = mysqli_fetch_array($result))
-				{
-					$livTotalLeaveDaysRemain = $row['lTotalLeaveDaysRemain'];
+				$sqlTotal = "SELECT lTotalDays FROM leavedetails WHERE lId = ?";
+				$resultTotal = $this->executePrepared($sqlTotal, "i", [$livLeaveId]);
+				if ($rowTotal = mysqli_fetch_array($resultTotal)) {
+					return $rowTotal['lTotalDays'];
 				}
-				//echo "From Else : TotalLeaveDaysRemain = ".$livTotalLeaveDaysRemain."<br/>";
-				return $livTotalLeaveDaysRemain;
+				return 0;
 			}
-			
-			
-			$objDbOperation = new DbOperation();
-			$this->check=0;
-
-			$columnsName = "lTotalLeaveDaysRemain";
-			//database column name
-			$tablesName = "employeeleaveapplicationdetails";
-			//database table name
-			$conditions = "WHERE lLeaveId = ".$livLeaveId." ORDER BY lId DESC LIMIT 1";
-			// conditions, what we want to apply
-			$result = $objDbOperation->dbJoinSingleSelect($columnsName,$tablesName,$conditions);
-			//var_dump($result);
-			return $result;
 		}
 		
 		function leaveRequest($livLeaveId)
 		{
-			$objDbOperation = new DbOperation();
-			$this->check=0;
-
-			$columnsName = "lTotalLeaveDays";
-			//database column name
-			$tablesName = "employeeleaveapplicationdetails";
-			//database table name
-			$conditions = "WHERE lEmployeeCodeNumberWhoApply = '".$_SESSION['officeUserName']."' AND lLeaveId = ".$livLeaveId." AND ( lIsApproved = 0 AND ( lIsRecomanded = 0 OR lIsRecomanded = 1 ))";
-			// conditions, what we want to apply
-			$result = $objDbOperation->dbJoinSingleSelect($columnsName,$tablesName,$conditions);
-			if(mysqli_fetch_array($result) == null)
+			$sql = "SELECT lTotalLeaveDays FROM employeeleaveapplicationdetails 
+			        WHERE lEmployeeCodeNumberWhoApply = ? AND lLeaveId = ? 
+			        AND ( lIsApproved = 0 AND ( lIsRecomanded = 0 OR lIsRecomanded = 1 ))";
+			$result = $this->executePrepared($sql, "si", [$_SESSION['officeUserName'], $livLeaveId]);
+			
+			$leaveForApply = 0;
+			if($row = mysqli_fetch_array($result))
 			{
-				$leaveForApply = 0;
-				//echo "hi";
+				$leaveForApply = $row['lTotalLeaveDays'];
 			}
-			else
-			{
-				$result1 = $objDbOperation->dbJoinSingleSelect($columnsName,$tablesName,$conditions);
-				while($row = mysqli_fetch_array($result1))
-				{
-					$leaveForApply = $row['lTotalLeaveDays'];
-					//echo "hello";
-				}
-				
-			}
-			//echo "From Else : TotalLeaveDaysRemain = ".$livTotalLeaveDaysRemain."<br/>";
 			return $leaveForApply;
 		}
 		
 		function getAllleaveHistory()
 		{
-			$objDbOperation = new DbOperation();
-			$this->check=0;
-
-			$columnsName = "lLeaveFromDate,lLeaveToDate,lTotalLeaveDays";
-			//database column name
-			$tablesName = "employeeleaveapplicationdetails";
-			//database table name
-			$conditions = "WHERE lEmployeeCodeNumberWhoApply = '".$_SESSION['officeUserName']."' AND lIsApproved = 1";
-			$result = $objDbOperation->dbJoinSingleSelect($columnsName,$tablesName,$conditions);
-			return $result;
+			$sql = "SELECT lLeaveFromDate,lLeaveToDate,lTotalLeaveDays 
+			        FROM employeeleaveapplicationdetails 
+			        WHERE lEmployeeCodeNumberWhoApply = ? AND lIsApproved = 1";
+			return $this->executePrepared($sql, "s", [$_SESSION['officeUserName']]);
 		}
 		
 	}

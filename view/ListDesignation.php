@@ -1,15 +1,8 @@
 <?php 
-include("../model/DesignationModel.php"); 
+include_once("../model/DesignationModel.php"); 
+include_once("includes/security.php");
 
-if (!isset($_SESSION['officeUserName'])) {
-    header("Location: ../index.php");
-    exit();
-}
-
-if ($_SESSION['empType'] != 1) {
-    header("Location: LeaveApplication.php");
-    exit();
-}
+checkRoles([1]);
 
 $pageTitle = "Kuberam Infotech | Designation Directory";
 $pageHeaderTitle = "Designation Management";

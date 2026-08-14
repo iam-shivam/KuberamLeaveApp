@@ -1,15 +1,8 @@
 <?php 
-include("../model/DepartmentModel.php"); 
+include_once("../model/DepartmentModel.php"); 
+include_once("includes/security.php");
 
-if (!isset($_SESSION['officeUserName'])) {
-    header("Location: ../index.php");
-    exit();
-}
-
-if ($_SESSION['empType'] != 1) {
-    header("Location: LeaveApplication.php");
-    exit();
-}
+checkRoles([1]);
 
 $pageTitle = "Kuberam Infotech | Add Department";
 $pageHeaderTitle = "Create Department";
@@ -47,6 +40,7 @@ include("includes/header.php");
                             <?php endif; ?>
 
                             <form role="form" action="../controller/AddDepartmentController.php" method="post">
+                                <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
                                 <div class="mb-4">
                                     <label for="dptName" class="form-label">Department Name</label>
                                     <input type="text" class="form-control" placeholder="e.g. Information Technology, Human Resources..." name="dptName" id="dptName" required>

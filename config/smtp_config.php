@@ -9,9 +9,10 @@ define('SMTP_PORT', 465); // 465 for SSL, 587 for TLS
 define('SMTP_ENCRYPTION', 'ssl'); // 'ssl' or 'tls' or null
 
 // SMTP Authentication Credentials
-define('SMTP_USERNAME', 'vinaypatel.vp4141@gmail.com');
-define('SMTP_PASSWORD', 'YOUR_GMAIL_APP_PASSWORD_HERE'); // Enter Gmail 16-character App Password here
+define('SMTP_USERNAME', 'kuberaminfotech@gmail.com');
+define('SMTP_PASSWORD', 'njgy uxtd cmpe okxk'); // Enter Gmail 16-character App Password here
 
 // Sender Identity
-define('FROM_EMAIL', 'vinaypatel.vp4141@gmail.com');
+define('FROM_EMAIL', 'kuberaminfotech@gmail.com');
 define('FROM_NAME', 'Kuberam Infotech HR Portal');
+

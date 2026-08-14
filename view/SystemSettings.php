@@ -1,16 +1,9 @@
 <?php
 include_once("../model/SystemSettingModel.php");
+include_once("includes/security.php");
 
-if (!isset($_SESSION['officeUserName'])) {
-    header("Location: ../index.php");
-    exit();
-}
-
-$empType = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
-if ($empType != 1) {
-    header("Location: LeaveApplication.php");
-    exit();
-}
+// Restrict access strictly to Administrator
+checkRoles([1]);
 
 $pageTitle = "Kuberam Infotech | System Settings";
 $pageHeaderTitle = "Leave Portal Settings";
@@ -20,13 +13,42 @@ include("includes/header.php");
 $objSetting = new SystemSetting();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['btnSaveSettings'])) {
+    verifyCsrfToken();
     $objSetting->updateSetting('sick_leave_monthly_credit', $_POST['sick_leave_monthly_credit']);
     $objSetting->updateSetting('sick_leave_max_balance', $_POST['sick_leave_max_balance']);
     $objSetting->updateSetting('annual_leave_carry_forward_type', $_POST['annual_leave_carry_forward_type']);
     $objSetting->updateSetting('annual_leave_carry_forward_max', $_POST['annual_leave_carry_forward_max']);
     $objSetting->updateSetting('exclude_holidays_from_leave_days', isset($_POST['exclude_holidays_from_leave_days']) ? '1' : '0');
     $objSetting->updateSetting('email_notifications_enabled', isset($_POST['email_notifications_enabled']) ? '1' : '0');
-    $_SESSION['settingsSuccess'] = "System settings updated successfully.";
+
+    // Saturday holiday schedule — validate, deduplicate, sort, then store
+    $rawWeeks = isset($_POST['saturday_holiday_weeks']) && is_array($_POST['saturday_holiday_weeks'])
+        ? $_POST['saturday_holiday_weeks']
+        : [];
+    $validWeeks = [];
+    foreach ($rawWeeks as $w) {
+        $int = intval($w);
+        if ($int >= 1 && $int <= 5) {
+            $validWeeks[] = $int;
+        }
+    }
+    $validWeeks = array_unique($validWeeks);
+    sort($validWeeks);
+    $objSetting->updateSetting('saturday_holiday_weeks', implode(',', $validWeeks));
+
+    $objSetting->updateSetting('smtp_host', $_POST['smtp_host']);
+    $objSetting->updateSetting('smtp_port', $_POST['smtp_port']);
+    $objSetting->updateSetting('smtp_encryption', $_POST['smtp_encryption']);
+    $objSetting->updateSetting('smtp_username', $_POST['smtp_username']);
+
+    // Update password only if a new non-empty value was provided
+    if (isset($_POST['smtp_password']) && $_POST['smtp_password'] !== '') {
+        $objSetting->updateSetting('smtp_password', $_POST['smtp_password']);
+    }
+
+    $objSetting->updateSetting('from_email', $_POST['from_email']);
+    $objSetting->updateSetting('from_name', $_POST['from_name']);
+    $_SESSION['settingsSuccess'] = "System settings and SMTP configurations updated successfully.";
 }
 
 $settings = $objSetting->getAllSettings();
@@ -57,6 +79,7 @@ $settings = $objSetting->getAllSettings();
                             <?php endif; ?>
 
                             <form action="SystemSettings.php" method="post">
+                                <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
                                 <h6 class="font-heading fw-bold text-primary mb-3">Sick Leave Policy</h6>
                                 
                                 <div class="row g-3 mb-4">
@@ -101,6 +124,97 @@ $settings = $objSetting->getAllSettings();
                                 <div class="form-check form-switch mb-4">
                                     <input class="form-check-input" type="checkbox" role="switch" id="emailNotifications" name="email_notifications_enabled" <?php echo (($settings['email_notifications_enabled'] ?? '1') == '1') ? 'checked' : ''; ?>>
                                     <label class="form-check-label fw-semibold" for="emailNotifications">Enable Email Notifications for leave workflow events</label>
+                                </div>
+
+                                <hr class="my-4 border-secondary border-opacity-10">
+
+                                <h6 class="font-heading fw-bold text-primary mb-3">Saturday Office Schedule</h6>
+                                <p class="text-muted small mb-3">
+                                    Select which Saturdays of each month are <strong>office holidays</strong> (non-chargeable).
+                                    Unselected Saturdays are treated as normal working days (chargeable leave).
+                                    Explicit dates added in the Holiday Calendar always override this schedule.
+                                </p>
+                                <?php
+                                // Parse the stored setting; fall back to 1,3,5 only for display
+                                $storedRaw = $settings['saturday_holiday_weeks'] ?? null;
+                                if ($storedRaw === null) {
+                                    // Key not yet in DB — show the default visually
+                                    $displayWeeks = [1, 3, 5];
+                                } elseif ($storedRaw === '') {
+                                    // Explicitly saved as all-working
+                                    $displayWeeks = [];
+                                } else {
+                                    $displayWeeks = array_filter(
+                                        array_map('intval', explode(',', $storedRaw)),
+                                        fn($v) => $v >= 1 && $v <= 5
+                                    );
+                                }
+                                $saturdayLabels = [
+                                    1 => '1st Saturday',
+                                    2 => '2nd Saturday',
+                                    3 => '3rd Saturday',
+                                    4 => '4th Saturday',
+                                    5 => '5th Saturday',
+                                ];
+                                ?>
+                                <div class="row g-2 mb-4">
+                                    <?php foreach ($saturdayLabels as $weekNum => $label): ?>
+                                    <div class="col-12 col-sm-6 col-md-4">
+                                        <div class="form-check p-3 border rounded-3 bg-body-tertiary">
+                                            <input class="form-check-input" type="checkbox"
+                                                   name="saturday_holiday_weeks[]"
+                                                   id="sat_week_<?php echo $weekNum; ?>"
+                                                   value="<?php echo $weekNum; ?>"
+                                                   <?php echo in_array($weekNum, $displayWeeks) ? 'checked' : ''; ?>>
+                                            <label class="form-check-label fw-semibold" for="sat_week_<?php echo $weekNum; ?>">
+                                                <?php echo $label; ?>
+                                                <small class="d-block text-muted fw-normal" style="font-size:0.72rem;">
+                                                    <?php echo in_array($weekNum, $displayWeeks) ? 'Office Holiday' : 'Working Day'; ?>
+                                                </small>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <?php endforeach; ?>
+                                </div>
+
+                                <hr class="my-4 border-secondary border-opacity-10">
+
+                                <h6 class="font-heading fw-bold text-primary mb-3">SMTP Mail Server Settings</h6>
+                                <p class="text-muted small mb-3">Configure SMTP credentials to enable welcome emails and password recovery.</p>
+
+                                <div class="row g-3 mb-4">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label font-heading fw-semibold">SMTP Host</label>
+                                        <input type="text" name="smtp_host" value="<?php echo htmlspecialchars($settings['smtp_host'] ?? 'smtp.gmail.com'); ?>" class="form-control" placeholder="e.g. smtp.gmail.com" required>
+                                    </div>
+                                    <div class="col-12 col-md-3">
+                                        <label class="form-label font-heading fw-semibold">SMTP Port</label>
+                                        <input type="number" name="smtp_port" value="<?php echo htmlspecialchars($settings['smtp_port'] ?? '465'); ?>" class="form-control" placeholder="e.g. 465 or 587" required>
+                                    </div>
+                                    <div class="col-12 col-md-3">
+                                        <label class="form-label font-heading fw-semibold">Encryption</label>
+                                        <select name="smtp_encryption" class="form-select">
+                                            <option value="ssl" <?php echo (($settings['smtp_encryption'] ?? '') == 'ssl') ? 'selected' : ''; ?>>SSL</option>
+                                            <option value="tls" <?php echo (($settings['smtp_encryption'] ?? '') == 'tls') ? 'selected' : ''; ?>>TLS</option>
+                                            <option value="none" <?php echo (($settings['smtp_encryption'] ?? '') == 'none') ? 'selected' : ''; ?>>None</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label font-heading fw-semibold">SMTP Username</label>
+                                        <input type="text" name="smtp_username" value="<?php echo htmlspecialchars($settings['smtp_username'] ?? 'kuberaminfotech@gmail.com'); ?>" class="form-control" placeholder="e.g. user@gmail.com" required>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label font-heading fw-semibold">SMTP Password</label>
+                                        <input type="password" name="smtp_password" value="" class="form-control" placeholder="<?php echo empty($settings['smtp_password']) ? 'Enter SMTP password or app password' : '••••••••'; ?>">
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label font-heading fw-semibold">From Email Address</label>
+                                        <input type="email" name="from_email" value="<?php echo htmlspecialchars($settings['from_email'] ?? 'kuberaminfotech@gmail.com'); ?>" class="form-control" placeholder="e.g. no-reply@company.com" required>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label font-heading fw-semibold">From Sender Name</label>
+                                        <input type="text" name="from_name" value="<?php echo htmlspecialchars($settings['from_name'] ?? 'Kuberam Infotech HR Portal'); ?>" class="form-control" placeholder="e.g. Company HR" required>
+                                    </div>
                                 </div>
 
                                 <button type="submit" name="btnSaveSettings" class="btn btn-primary-kuberam py-2.5 px-4 font-heading fw-semibold">

@@ -23,7 +23,14 @@ INSERT INTO `system_settings` (`setting_key`, `setting_value`, `setting_descript
 ('annual_leave_carry_forward_max', '10.00', 'Maximum Annual Leave carry forward days per year'),
 ('exclude_holidays_from_leave_days', '1', 'Exclude company holidays from chargeable leave days (1=Yes, 0=No)'),
 ('email_notifications_enabled', '1', 'Enable email notifications for leave events (1=Yes, 0=No)'),
-('company_name', 'Kuberam Infotech', 'Company Name for portal branding')
+('company_name', 'Kuberam Infotech', 'Company Name for portal branding'),
+('smtp_host', 'smtp.gmail.com', 'SMTP Host Name'),
+('smtp_port', '465', 'SMTP Port Number'),
+('smtp_encryption', 'ssl', 'SMTP Encryption type (ssl, tls, or none)'),
+('smtp_username', 'kuberaminfotech@gmail.com', 'SMTP Username/Email'),
+('smtp_password', 'njgy uxtd cmpe okxk', 'SMTP Password / App Password'),
+('from_email', 'kuberaminfotech@gmail.com', 'Sender Email Address'),
+('from_name', 'Kuberam Infotech HR Portal', 'Sender Display Name')
 ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`);
 
 -- 2. Update Leave Details Table (Only Sick Leave = 1 & Annual Leave = 2)

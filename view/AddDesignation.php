@@ -1,15 +1,8 @@
 <?php 
-include("../model/DesignationModel.php"); 
+include_once("../model/DesignationModel.php"); 
+include_once("includes/security.php");
 
-if (!isset($_SESSION['officeUserName'])) {
-    header("Location: ../index.php");
-    exit();
-}
-
-if ($_SESSION['empType'] != 1) {
-    header("Location: LeaveApplication.php");
-    exit();
-}
+checkRoles([1]);
 
 $pageTitle = "Kuberam Infotech | Add Designation";
 $pageHeaderTitle = "Create Designation";
@@ -50,6 +43,7 @@ $dptResult = $objDesignation->getAllDpt();
                             <?php endif; ?>
 
                             <form role="form" action="../controller/AddDesignationController.php" method="post">
+                                <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
                                 <div class="mb-3">
                                     <label for="dptSelect" class="form-label">Department</label>
                                     <select class="form-select" name="cat" id="dptSelect" required>

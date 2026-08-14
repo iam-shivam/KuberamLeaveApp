@@ -13,10 +13,9 @@ include("includes/header.php");
     </div>
 
     <div class="auth-card text-center">
+        <!-- Company Logo Branding -->
         <div class="mb-4">
-            <div class="p-2 px-3 bg-white rounded-3 d-inline-block shadow-sm mb-3">
-                <img src="../assets/images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="auth-logo" style="max-height: 48px;">
-            </div>
+            <img src="../assets/images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="auth-logo mb-3" style="max-height: 52px; object-fit: contain;">
             <h4 class="font-heading fw-bold mb-1">Recover Password</h4>
             <p class="text-muted small mb-0">Enter your registered office email address to receive your password</p>
         </div>
@@ -26,17 +25,35 @@ include("includes/header.php");
             if ($_SESSION['msg'] == 1) {
                 ?>
                 <div class="alert alert-success d-flex align-items-center gap-2 text-start py-2.5 px-3 mb-4 border-0 rounded-3" role="alert">
-                    <i class="bi bi-check-circle-fill fs-5 flex-shrink-0"></i>
+                    <i class="bi bi-check-circle-fill fs-5 flex-shrink-0 text-success"></i>
                     <div>
                         <strong>Email Sent!</strong> Your password has been dispatched to your mailbox. 
                         <a href="../index.php" class="alert-link">Back to Sign In</a>
                     </div>
                 </div>
                 <?php
+            } elseif ($_SESSION['msg'] == 2) {
+                ?>
+                <div class="alert alert-danger d-flex align-items-center gap-2 text-start py-2.5 px-3 mb-4 border-0 rounded-3" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0 text-danger"></i>
+                    <div>
+                        <strong>Email Dispatch Failed!</strong> The system found your account, but failed to send the email due to a mail server configuration error. Please contact your portal administrator to check SMTP credentials.
+                    </div>
+                </div>
+                <?php
+            } elseif ($_SESSION['msg'] == 3) {
+                ?>
+                <div class="alert alert-warning d-flex align-items-center gap-2 text-start py-2.5 px-3 mb-4 border-0 rounded-3" role="alert">
+                    <i class="bi bi-info-circle-fill fs-5 flex-shrink-0 text-warning"></i>
+                    <div>
+                        <strong>Notifications Disabled!</strong> Portal email notifications are currently disabled. Please contact your portal administrator to enable them in settings.
+                    </div>
+                </div>
+                <?php
             } else {
                 ?>
                 <div class="alert alert-warning d-flex align-items-center gap-2 text-start py-2.5 px-3 mb-4 border-0 rounded-3" role="alert">
-                    <i class="bi bi-info-circle-fill fs-5 flex-shrink-0"></i>
+                    <i class="bi bi-info-circle-fill fs-5 flex-shrink-0 text-warning"></i>
                     <div>
                         Searching user account, please wait or <a href="../index.php" class="alert-link">Return to Login</a>
                     </div>

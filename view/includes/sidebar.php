@@ -31,9 +31,7 @@ if (class_exists('LeaveApplication')) {
             <img src="<?php echo $assetPath; ?>images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="brand-logo-full sidebar-brand-text">
             <img src="<?php echo $assetPath; ?>images/KuberamInfotechIcon.png" alt="K" class="brand-logo-icon sidebar-brand-icon">
         </a>
-        <div class="sidebar-brand-text">
-            <span class="badge bg-primary text-white rounded-pill px-2.5 py-1" style="font-size: 0.7rem; font-weight: 600;">Enterprise v2.0</span>
-        </div>
+
     </div>
 
     <ul class="sidebar-nav">

@@ -9,23 +9,20 @@
 		//-----------------------Method for Create a new Employee
 		function dbCreateEmpQuery($empCodeName,$empFirstName,$empLastName,$empDoB,$empBloodGroup,$empGender,$empPhoneNumPersonal,$empPhoneNumOffice,$empParmanentAddress,$empPresentAddress,$empDptId,$empDesiId,$empEmailAddress,$empLoginPass,$userCodeWhoCreateEmp,$empVerification,$empType)
 		{
-			$objDbOperation = new DbOperation();
 			$this->check=0;
+			include_once(__DIR__ . "/../view/includes/security.php");
+			$hashedPassword = kuberamHashPassword($empLoginPass);
 			
-			$columnsName = "`eEmployeeCodeNumber`,`eFirstName`,`eLastName`,`eDateOfBirth`,`eBloodGroup`,`eGender`,`ePhoneNumberPersonal`,`ePhoneNumberOffice`,`eParmanentAddress`,`ePresentAddress`,`eDptId`,`eDesignationId`,`eEmailAddress`,`ePassword`,`eEmployeeCodeNumberWhoAddEmployee`,`eEmployeeVerification`,`eEmpType`";
-			//database column name
-			$tablesName = "`employeeinfo`";
-			//database table name
-			$conditions = "'".$empCodeName."','".$empFirstName."','".$empLastName."','".$empDoB."','".$empBloodGroup."','".$empGender."','".$empPhoneNumPersonal."','".$empPhoneNumOffice."','".$empParmanentAddress."','".$empPresentAddress."','".$empDptId."','".$empDesiId."','".$empEmailAddress."','".$empLoginPass."','".$userCodeWhoCreateEmp."','".$empVerification."','".$empType."'";
-			// conditions, what we want to apply
-			$result = $objDbOperation->dbInsert($columnsName,$tablesName,$conditions);
-			//var_dump($result);
+			$sql = "INSERT INTO `employeeinfo` (`eEmployeeCodeNumber`,`eFirstName`,`eLastName`,`eDateOfBirth`,`eBloodGroup`,`eGender`,`ePhoneNumberPersonal`,`ePhoneNumberOffice`,`eParmanentAddress`,`ePresentAddress`,`eDptId`,`eDesignationId`,`eEmailAddress`,`ePassword`,`eEmployeeCodeNumberWhoAddEmployee`,`eEmployeeVerification`,`eEmpType`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+			$result = $this->executePrepared($sql, "ssssssssssiisssii", [
+				$empCodeName, $empFirstName, $empLastName, $empDoB, $empBloodGroup, $empGender, $empPhoneNumPersonal, $empPhoneNumOffice, $empParmanentAddress, $empPresentAddress, $empDptId, $empDesiId, $empEmailAddress, $hashedPassword, $userCodeWhoCreateEmp, $empVerification, $empType
+			]);
+			
 			if($result)
 			{
 				$this->CreatedOrNot = 1;
 				$this->check = 1;				
 			}
-			//This if statement will execute For not creation Employee
 			if($this->check==0)
 			{
 				$this->CreatedOrNot=0;
@@ -200,55 +197,27 @@
 		
 		function dbEmpStatus($empUserId)
 		{
-			$objDbOperation = new DbOperation();
-			$this->check=0;
-			
-			$columnsName = "eEmployeeVerification";
-			//database column name
-			$tablesName = "employeeinfo";
-			//database table name
-			$conditions = "eId = ".$empUserId;
-			// conditions, what we want to apply
-			$result = $objDbOperation->dbSelect($columnsName,$tablesName,$conditions);
-			//var_dump($result);
-			return $result;
+			$sql = "SELECT eEmployeeVerification FROM employeeinfo WHERE eId = ?";
+			return $this->executePrepared($sql, "i", [$empUserId]);
 		}
 		
 		function dbEmpCoordinetorType($empUserId)
 		{
-			$objDbOperation = new DbOperation();
-			$this->check=0;
-			
-			$columnsName = "eEmpType";
-			//database column name
-			$tablesName = "employeeinfo";
-			//database table name
-			$conditions = "eId = ".$empUserId;
-			// conditions, what we want to apply
-			$result = $objDbOperation->dbSelect($columnsName,$tablesName,$conditions);
-			//var_dump($result);
-			return $result;
+			$sql = "SELECT eEmpType FROM employeeinfo WHERE eId = ?";
+			return $this->executePrepared($sql, "i", [$empUserId]);
 		}
 		
 		function dbVerifyEmployee($empWhoVerifytheEmployee,$empUserId,$empVerification)
 		{
-			$objDbOperation = new DbOperation();
 			$this->check=0;
+			$sql = "UPDATE employeeinfo SET eEmployeeVerification = ?, eWhoVerifytheEmployee = ? WHERE eId = ?";
+			$result = $this->executePrepared($sql, "isi", [$empVerification, $empWhoVerifytheEmployee, $empUserId]);
 			
-			$columnsName = "eEmployeeVerification = ".$empVerification.", eWhoVerifytheEmployee = '".$empWhoVerifytheEmployee."'";
-			//database column name
-			$tablesName = "employeeinfo";
-			//database table name
-			$conditions = "eId = ".$empUserId;
-			// conditions, what we want to apply
-			$result = $objDbOperation->dbUpdate($columnsName,$tablesName,$conditions);
-			//var_dump($result);
 			if($result)
 			{
 				$this->CreatedOrNot = 1;
 				$this->check = 1;				
 			}
-			//This if statement will execute For not creation Employee
 			if($this->check==0)
 			{
 				$this->CreatedOrNot=0;
@@ -257,23 +226,15 @@
 		
 		function dbEmpTypeUpdate($empWhoVerifytheEmployee,$empUserId,$empType)
 		{
-			$objDbOperation = new DbOperation();
 			$this->check=0;
+			$sql = "UPDATE employeeinfo SET eEmpType = ?, eWhoVerifytheEmployee = ? WHERE eId = ?";
+			$result = $this->executePrepared($sql, "isi", [$empType, $empWhoVerifytheEmployee, $empUserId]);
 			
-			$columnsName = "eEmpType = ".$empType.", eWhoVerifytheEmployee = '".$empWhoVerifytheEmployee."'";
-			//database column name
-			$tablesName = "employeeinfo";
-			//database table name
-			$conditions = "eId = ".$empUserId;
-			// conditions, what we want to apply
-			$result = $objDbOperation->dbUpdate($columnsName,$tablesName,$conditions);
-			//var_dump($result);
 			if($result)
 			{
 				$this->CreatedOrNot = 1;
 				$this->check = 1;				
 			}
-			//This if statement will execute For not creation Employee
 			if($this->check==0)
 			{
 				$this->CreatedOrNot=0;
@@ -282,16 +243,10 @@
 		
 		function getAllleaveHistoryForOneUser($applicantUserCodeNumber)
 		{
-			$objDbOperation = new DbOperation();
-			$this->check=0;
-
-			$columnsName = "lLeaveFromDate,lLeaveToDate,lTotalLeaveDays";
-			//database column name
-			$tablesName = "employeeleaveapplicationdetails";
-			//database table name
-			$conditions = "WHERE lEmployeeCodeNumberWhoApply = '".$applicantUserCodeNumber."' AND lIsApproved = 1";
-			$result = $objDbOperation->dbJoinSingleSelect($columnsName,$tablesName,$conditions);
-			return $result;
+			$sql = "SELECT lLeaveFromDate,lLeaveToDate,lTotalLeaveDays 
+			        FROM employeeleaveapplicationdetails 
+			        WHERE lEmployeeCodeNumberWhoApply = ? AND lIsApproved = 1";
+			return $this->executePrepared($sql, "s", [$applicantUserCodeNumber]);
 		}
 		
 	}

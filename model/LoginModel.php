@@ -30,36 +30,46 @@
 		//-----------------------Method for varify userName and password
 		function dbUserQuery($officeUserName,$officeUserPass)
 		{
-			$objDbOperation = new DbOperation();
 			$this->check=0;
-			//$this means current object, here current class object is Login class object
-			$columnsName = "*"; 																				//database column name
-			$tablesName = "`employeeinfo`"; 																	//database table name
-			$conditions = "(`eEmployeeCodeNumber`='".$officeUserName."' OR `eEmailAddress`='".$officeUserName."') and `ePassword`='".$officeUserPass."' and `eEmployeeVerification` = 1";	// conditions, what we want to apply
-			$result = $objDbOperation->dbSelect($columnsName,$tablesName,$conditions);
-			//var_dump($result);
+			
+			// Load user by username/code or email first (verification status must be active)
+			$sql = "SELECT * FROM `employeeinfo` WHERE (`eEmployeeCodeNumber` = ? OR `eEmailAddress` = ?) AND `eEmployeeVerification` = 1 LIMIT 1";
+			$result = $this->executePrepared($sql, "ss", [$officeUserName, $officeUserName]);
+			
 			if($row = mysqli_fetch_array($result))
 			{
+				include_once(__DIR__ . "/../view/includes/security.php");
 				
-				$_SESSION['empType'] = $row['eEmpType'];
-				if ($row['eLastLogin'] === null || $row['ePassword'] === '123') {
-					$_SESSION['requirePasswordChange'] = 1;
+				// Verify password securely (handles legacy fallback as well)
+				if (kuberamVerifyPassword($officeUserPass, $row['ePassword'])) {
+					
+					// Dynamic migration: if stored password is still plaintext, migrate to secure hash
+					if (password_get_info($row['ePassword'])['algo'] === null) {
+						$hashedPass = kuberamHashPassword($officeUserPass);
+						$migSql = "UPDATE `employeeinfo` SET `ePassword` = ? WHERE `eEmployeeCodeNumber` = ?";
+						$this->executePrepared($migSql, "ss", [$hashedPass, $row['eEmployeeCodeNumber']]);
+						$row['ePassword'] = $hashedPass; // update in memory
+					}
+					
+					// Regenerate session ID to prevent fixation
+					session_regenerate_id(true);
+
+					$_SESSION['empType'] = $row['eEmpType'];
+					if ($row['eLastLogin'] === null || $officeUserPass === '123') {
+						$_SESSION['requirePasswordChange'] = 1;
+					}
+					
+					// Update last login timestamp
+					$upSql = "UPDATE `employeeinfo` SET `eLastLogin` = NOW() WHERE `eEmployeeCodeNumber` = ?";
+					$this->executePrepared($upSql, "s", [$row['eEmployeeCodeNumber']]);
+					
+					$this->officeUserIsFound = 1;
+					$_SESSION['officeUserName'] = $row['eEmployeeCodeNumber'];
+					$_SESSION['officeUserCode'] = $row['eEmployeeCodeNumber'];
+					$_SESSION['officeUserPass'] = $row['ePassword'];
+					$_SESSION['isLogin'] = 1;
+					$this->check = 1;				
 				}
-				
-				$objDbOperation = new DbOperation();
-				$this->check=0;
-				//$this means current object, here current class object is Login class object
-				$tablesName = "`employeeinfo`"; 																	//database table name
-				$columnsName = "eLastLogin = NOW()"; 																//database column name
-				$conditions = "`eEmployeeCodeNumber`='".$officeUserName."'";	// conditions, what we want to apply
-				$result = $objDbOperation->dbUpdate($columnsName,$tablesName,$conditions);
-				
-				$this->officeUserIsFound = 1;
-				$_SESSION['officeUserName'] = $row['eEmployeeCodeNumber'];
-				$_SESSION['officeUserCode'] = $row['eEmployeeCodeNumber'];
-				$_SESSION['officeUserPass'] = $row['ePassword'];
-				$_SESSION['isLogin'] = 1;
-				$this->check = 1;				
 			}
 			//This if statement will execute For invalid officeUserName or officeUserPass
 			if($this->check==0)
@@ -71,20 +81,18 @@
 		//-----------------------Method for recovering password
 		function getPasswordByEmail($officeUserEmail)
 		{
-			$objDbOperation=new Dboperation();
 			$this->check=0;
 			
-			$columnsName = "*"; 																				//database column name
-			$tablesName = "`employeeinfo`"; 																	//database table name
-			$conditions = "`eEmailAddress`='".$officeUserEmail."'";												// conditions, what we want to apply
-			$result = $objDbOperation->dbSelect($columnsName,$tablesName,$conditions);
-
+			$sql = "SELECT * FROM `employeeinfo` WHERE `eEmailAddress` = ?";
+			$result = $this->executePrepared($sql, "s", [$officeUserEmail]);
+ 
 			if($row = mysqli_fetch_array($result))
 			{
 				$this->officeUserIsFound=1;
 				$_SESSION['officeUserName'] = $row['eEmployeeCodeNumber'];
 				$_SESSION['officeUserPass'] = $row['ePassword'];
 				$_SESSION['isLogin'] = 1;
+				$this->check = 1;
 			}
 			//This if statement will execute For invalid officeUserName or officeUserPass
 			if($this->check==0)

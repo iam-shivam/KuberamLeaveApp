@@ -3,12 +3,11 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once(__DIR__ . "/../view/includes/security.php");
 require_once(__DIR__ . "/../model/LeaveCreditModel.php");
 
-if (!isset($_SESSION['officeUserName']) || ($_SESSION['empType'] != 1 && $_SESSION['empType'] != 2)) {
-    header("Location: ../index.php");
-    exit();
-}
+checkRoles([1, 2]);
+verifyCsrfToken();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['btnAddCredit'])) {

@@ -12,28 +12,41 @@ class Mailer
 
     public function initMailer()
     {
-        $host = defined('SMTP_HOST') ? SMTP_HOST : 'smtp.gmail.com';
-        $port = defined('SMTP_PORT') ? SMTP_PORT : 465;
-        $enc  = defined('SMTP_ENCRYPTION') ? SMTP_ENCRYPTION : 'ssl';
-        $user = defined('SMTP_USERNAME') ? SMTP_USERNAME : 'vinaypatel.vp4141@gmail.com';
-        $pass = defined('SMTP_PASSWORD') ? SMTP_PASSWORD : '';
+        include_once(__DIR__ . "/SystemSettingModel.php");
+        $objSetting = new SystemSetting();
+
+        $host = $objSetting->getSetting('smtp_host', defined('SMTP_HOST') ? SMTP_HOST : 'smtp.gmail.com');
+        $port = intval($objSetting->getSetting('smtp_port', defined('SMTP_PORT') ? SMTP_PORT : 465));
+        $enc = $objSetting->getSetting('smtp_encryption', defined('SMTP_ENCRYPTION') ? SMTP_ENCRYPTION : 'ssl');
+        if ($enc === 'none' || $enc === '') {
+            $enc = null;
+        }
+        $user = $objSetting->getSetting('smtp_username', defined('SMTP_USERNAME') ? SMTP_USERNAME : 'kuberaminfotech@gmail.com');
+        $pass = $objSetting->getSetting('smtp_password', defined('SMTP_PASSWORD') ? SMTP_PASSWORD : '');
 
         // Create Swift SMTP Transport
         $this->transport = Swift_SmtpTransport::newInstance($host, $port, $enc)
             ->setUsername($user)
             ->setPassword($pass);
-        
+
         $this->mailer = Swift_Mailer::newInstance($this->transport);
     }
 
     public function sendMessage($mailTo, $password)
     {
         try {
+            include_once(__DIR__ . "/SystemSettingModel.php");
+            $objSetting = new SystemSetting();
+            $emailEnabled = ($objSetting->getSetting('email_notifications_enabled', '1') == '1');
+            if (!$emailEnabled) {
+                return false;
+            }
+
             if (!$this->mailer) {
                 $this->initMailer();
             }
-            $fromEmail = defined('FROM_EMAIL') ? FROM_EMAIL : 'vinaypatel.vp4141@gmail.com';
-            $fromName  = defined('FROM_NAME') ? FROM_NAME : 'Kuberam Infotech HR';
+            $fromEmail = $objSetting->getSetting('from_email', defined('FROM_EMAIL') ? FROM_EMAIL : 'kuberaminfotech@gmail.com');
+            $fromName = $objSetting->getSetting('from_name', defined('FROM_NAME') ? FROM_NAME : 'Kuberam Infotech HR');
 
             $message = Swift_Message::newInstance('Recovered Password')
                 ->setFrom(array($fromEmail => $fromName))
@@ -50,6 +63,13 @@ class Mailer
 
     public function sendWelcomeEmail($mailTo, $empName, $empCode, $tempPassword)
     {
+        include_once(__DIR__ . "/SystemSettingModel.php");
+        $objSetting = new SystemSetting();
+        $emailEnabled = ($objSetting->getSetting('email_notifications_enabled', '1') == '1');
+        if (!$emailEnabled) {
+            return false;
+        }
+
         $loginUrl = "http://" . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost') . "/onlineLeaveManagementApplication/index.php";
 
         $htmlBody = "
@@ -82,7 +102,7 @@ class Mailer
                     </div>
                 </div>
                 <div style='text-align: center; padding-top: 20px; border-top: 1px solid #e2e8f0; color: #94a3b8; font-size: 12px;'>
-                    © " . date('Y') . " Kuberam Infotech. All rights reserved. | Enterprise Edition v2.0
+                    © " . date('Y') . " Kuberam Infotech. All rights reserved.
                 </div>
             </div>
         </body>
@@ -93,8 +113,8 @@ class Mailer
             if (!$this->mailer) {
                 $this->initMailer();
             }
-            $fromEmail = defined('FROM_EMAIL') ? FROM_EMAIL : 'vinaypatel.vp4141@gmail.com';
-            $fromName  = defined('FROM_NAME') ? FROM_NAME : 'Kuberam Infotech HR';
+            $fromEmail = $objSetting->getSetting('from_email', defined('FROM_EMAIL') ? FROM_EMAIL : 'kuberaminfotech@gmail.com');
+            $fromName = $objSetting->getSetting('from_name', defined('FROM_NAME') ? FROM_NAME : 'Kuberam Infotech HR');
 
             $message = Swift_Message::newInstance('Welcome to Kuberam Infotech - Your Account Credentials')
                 ->setFrom(array($fromEmail => $fromName))

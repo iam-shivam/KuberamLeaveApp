@@ -70,7 +70,8 @@ class Mailer
             return false;
         }
 
-        $loginUrl = "http://" . (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost') . "/onlineLeaveManagementApplication/index.php";
+        include_once(__DIR__ . "/../config/app_config.php");
+        $loginUrl = getAppUrl() . "/index.php";
 
         $htmlBody = "
         <!DOCTYPE html>

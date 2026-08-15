@@ -21,6 +21,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['btnSaveSettings'])) {
     $objSetting->updateSetting('exclude_holidays_from_leave_days', isset($_POST['exclude_holidays_from_leave_days']) ? '1' : '0');
     $objSetting->updateSetting('email_notifications_enabled', isset($_POST['email_notifications_enabled']) ? '1' : '0');
 
+    if (isset($_POST['app_url'])) {
+        $objSetting->updateSetting('app_url', rtrim($_POST['app_url'], '/'));
+    }
+
     // Saturday holiday schedule — validate, deduplicate, sort, then store
     $rawWeeks = isset($_POST['saturday_holiday_weeks']) && is_array($_POST['saturday_holiday_weeks'])
         ? $_POST['saturday_holiday_weeks']
@@ -124,6 +128,17 @@ $settings = $objSetting->getAllSettings();
                                 <div class="form-check form-switch mb-4">
                                     <input class="form-check-input" type="checkbox" role="switch" id="emailNotifications" name="email_notifications_enabled" <?php echo (($settings['email_notifications_enabled'] ?? '1') == '1') ? 'checked' : ''; ?>>
                                     <label class="form-check-label fw-semibold" for="emailNotifications">Enable Email Notifications for leave workflow events</label>
+                                </div>
+
+                                <hr class="my-4 border-secondary border-opacity-10">
+
+                                <h6 class="font-heading fw-bold text-primary mb-3">Application Environment</h6>
+                                <div class="row g-3 mb-4">
+                                    <div class="col-12">
+                                        <label class="form-label font-heading fw-semibold">Application Base URL</label>
+                                        <input type="url" name="app_url" value="<?php echo htmlspecialchars($settings['app_url'] ?? ''); ?>" class="form-control" placeholder="e.g. https://leave.kuberaminfotech.com">
+                                        <small class="text-muted">Leave blank to auto-detect based on environment. Used for email links and redirects.</small>
+                                    </div>
                                 </div>
 
                                 <hr class="my-4 border-secondary border-opacity-10">

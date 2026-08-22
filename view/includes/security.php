@@ -21,6 +21,19 @@ function checkAuthenticated() {
         header("Location: " . $redirect);
         exit();
     }
+
+    // 1-Hour Inactivity Session Protection (3600 Seconds)
+    $maxInactivity = 3600;
+    if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity']) > $maxInactivity) {
+        session_unset();
+        session_destroy();
+        session_start();
+        $_SESSION['session_timeout'] = 1;
+        $redirect = file_exists('index.php') ? 'index.php?msg=timeout' : '../index.php?msg=timeout';
+        header("Location: " . $redirect);
+        exit();
+    }
+    $_SESSION['last_activity'] = time();
 }
 
 /**

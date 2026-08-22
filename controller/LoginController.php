@@ -11,6 +11,7 @@ if (isset($_POST['btnSubmit']))
 
     if ($objLogin->officeUserIsFound)
     {
+        $_SESSION['last_activity'] = time();
         if (isset($_SESSION['requirePasswordChange']) && $_SESSION['requirePasswordChange'] == 1) {
             header("Location: ../view/changePassword.php");
             exit();

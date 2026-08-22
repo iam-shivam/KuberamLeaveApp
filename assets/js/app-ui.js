@@ -193,8 +193,30 @@
     toastContainer.insertAdjacentHTML('beforeend', toastHtml);
     const toastEl = document.getElementById(toastId);
     if (window.bootstrap && bootstrap.Toast) {
-      const bsToast = new bootstrap.Toast(toastEl, { delay: 4500 });
+      const bsToast = new bootstrap.Toast(toastEl, { delay: 5500 });
       bsToast.show();
     }
   };
+
+  // --- Inactivity Timeout Watchdog (1 Hour) ---
+  (function () {
+    const INACTIVITY_LIMIT = 3600 * 1000; // 1 hour in ms
+    let inactivityTimer;
+
+    function resetInactivityTimer() {
+      clearTimeout(inactivityTimer);
+      inactivityTimer = setTimeout(function () {
+        if (document.getElementById('app-content')) {
+          const redirect = window.location.pathname.includes('/view/') ? '../index.php?msg=timeout' : 'index.php?msg=timeout';
+          window.location.href = redirect;
+        }
+      }, INACTIVITY_LIMIT);
+    }
+
+    document.addEventListener('mousemove', resetInactivityTimer, { passive: true });
+    document.addEventListener('keydown', resetInactivityTimer, { passive: true });
+    document.addEventListener('click', resetInactivityTimer, { passive: true });
+    document.addEventListener('scroll', resetInactivityTimer, { passive: true });
+    resetInactivityTimer();
+  })();
 })();

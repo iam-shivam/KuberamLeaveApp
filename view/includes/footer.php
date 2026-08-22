@@ -151,13 +151,15 @@ if (!isset($assetPath)) {
     <?php unset($_SESSION['msg']); ?>
 <?php endif; ?>
 
-<?php if (isset($_SESSION['LoginError'])): ?>
+<?php if ((isset($_GET['msg']) && $_GET['msg'] === 'timeout') || isset($_SESSION['session_timeout'])): ?>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            showToast('Invalid office code or password. Please try again.', 'danger', 'Login Failed');
+            if (window.showToast) {
+                showToast('You were inactive for too long. Please login again.', 'warning', 'Session Expired');
+            }
         });
     </script>
-    <?php unset($_SESSION['LoginError']); ?>
+    <?php unset($_SESSION['session_timeout']); ?>
 <?php endif; ?>
 </body>
 

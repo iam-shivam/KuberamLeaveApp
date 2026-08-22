@@ -92,7 +92,7 @@ if (class_exists('NotificationModel')) {
         </div>
 
         <!-- Theme Toggle Button -->
-        <button id="theme-toggle-btn"
+        <button id="theme-toggle-btn" onclick="toggleAppTheme()"
             class="btn btn-light border-0 rounded-circle d-flex align-items-center justify-content-center p-2"
             style="width: 40px; height: 40px;" title="Switch Theme">
             <i class="bi bi-moon-stars-fill text-body-secondary fs-5"></i>

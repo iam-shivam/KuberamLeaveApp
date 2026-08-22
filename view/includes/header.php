@@ -29,13 +29,51 @@ if (!isset($pageTitle)) {
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/bootstrap-icons.min.css">
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/modern-app.css">
     
-    <!-- Instant Theme Initializer Script -->
+    <!-- Instant Theme Initializer & Global Theme Switcher Script -->
     <script>
     (function () {
         var storedTheme = localStorage.getItem('kuberam_theme_pref');
         var theme = storedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         document.documentElement.setAttribute('data-bs-theme', theme);
     })();
+
+    function toggleAppTheme() {
+        var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
+        var nextTheme = (current === 'dark') ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-bs-theme', nextTheme);
+        localStorage.setItem('kuberam_theme_pref', nextTheme);
+        
+        var btns = document.querySelectorAll('#theme-toggle-btn');
+        btns.forEach(function(btn) {
+            var icon = btn.querySelector('i');
+            if (icon) {
+                if (nextTheme === 'dark') {
+                    icon.className = 'bi bi-sun-fill text-warning fs-5';
+                    btn.setAttribute('title', 'Switch to Light Mode');
+                } else {
+                    icon.className = 'bi bi-moon-stars-fill text-body-secondary fs-5';
+                    btn.setAttribute('title', 'Switch to Dark Mode');
+                }
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
+        var btns = document.querySelectorAll('#theme-toggle-btn');
+        btns.forEach(function(btn) {
+            var icon = btn.querySelector('i');
+            if (icon) {
+                if (current === 'dark') {
+                    icon.className = 'bi bi-sun-fill text-warning fs-5';
+                    btn.setAttribute('title', 'Switch to Light Mode');
+                } else {
+                    icon.className = 'bi bi-moon-stars-fill text-body-secondary fs-5';
+                    btn.setAttribute('title', 'Switch to Dark Mode');
+                }
+            }
+        });
+    });
     </script>
 
     <!-- JS Vendor Libraries (FullCalendar, Chart.js, Export Helpers) -->

@@ -8,7 +8,7 @@ include("view/includes/header.php");
 <div class="auth-page position-relative">
     <!-- Theme Switcher Top Right -->
     <div class="position-absolute top-0 end-0 p-4">
-        <button id="theme-toggle-btn"
+        <button id="theme-toggle-btn" onclick="toggleAppTheme()"
             class="btn btn-light border-0 rounded-circle shadow-sm d-flex align-items-center justify-content-center p-2"
             style="width: 44px; height: 44px;" title="Switch Theme">
             <i class="bi bi-moon-stars-fill text-body-secondary fs-5"></i>

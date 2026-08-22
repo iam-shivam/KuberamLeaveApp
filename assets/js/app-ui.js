@@ -101,17 +101,67 @@
       });
     });
 
-    // --- Confirmation Dialog Handler ---
-    const confirmButtons = document.querySelectorAll('[data-confirm]');
-    confirmButtons.forEach(btn => {
-      btn.addEventListener('click', function (e) {
-        const msg = this.getAttribute('data-confirm') || 'Are you sure you want to perform this action?';
-        if (!confirm(msg)) {
-          e.preventDefault();
+    // --- Confirmation Dialog Handler (Replaces browser localhost popups) ---
+    document.addEventListener('click', function (e) {
+      const confirmBtn = e.target.closest('[data-confirm]');
+      if (!confirmBtn) return;
+
+      if (confirmBtn.getAttribute('data-confirmed') === 'true') return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const msg = confirmBtn.getAttribute('data-confirm') || 'Are you sure you want to perform this action?';
+      const title = confirmBtn.getAttribute('data-confirm-title') || 'Confirm Action';
+
+      window.showConfirm(msg, function () {
+        confirmBtn.setAttribute('data-confirmed', 'true');
+        if (confirmBtn.tagName === 'A' && confirmBtn.href) {
+          window.location.href = confirmBtn.href;
+        } else if (confirmBtn.type === 'submit' && confirmBtn.form) {
+          confirmBtn.form.submit();
+        } else {
+          confirmBtn.click();
         }
-      });
-    });
+      }, title);
+    }, true);
   });
+
+  // --- Global Custom Confirmation Modal Helper ---
+  window.showConfirm = function (message, onConfirm, title = 'Confirm Action', okBtnText = 'Confirm', okBtnClass = 'btn-primary') {
+    const modalEl = document.getElementById('globalConfirmModal');
+    if (!modalEl) {
+      if (confirm(message)) onConfirm();
+      return;
+    }
+
+    const titleEl = document.getElementById('globalConfirmTitle');
+    const msgEl = document.getElementById('globalConfirmMessage');
+    const okBtn = document.getElementById('globalConfirmOkBtn');
+
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (okBtn) {
+      okBtn.textContent = okBtnText;
+      okBtn.className = 'btn rounded-3 px-4 fw-semibold ' + okBtnClass;
+
+      const newOkBtn = okBtn.cloneNode(true);
+      okBtn.parentNode.replaceChild(newOkBtn, okBtn);
+
+      newOkBtn.addEventListener('click', function () {
+        if (window.bootstrap && bootstrap.Modal) {
+          const bsModal = bootstrap.Modal.getInstance(modalEl);
+          if (bsModal) bsModal.hide();
+        }
+        if (typeof onConfirm === 'function') onConfirm();
+      });
+    }
+
+    if (window.bootstrap && bootstrap.Modal) {
+      const bsModal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+      bsModal.show();
+    }
+  };
 
   // --- Global Toast Notification Helper ---
   window.showToast = function (message, type = 'info', title = 'Notification') {

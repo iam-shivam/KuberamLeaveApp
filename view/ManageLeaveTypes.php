@@ -172,7 +172,7 @@ if ($allTypesRes) {
                                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 me-1" data-bs-toggle="modal" data-bs-target="#editTypeModal<?php echo $type['id']; ?>">
                                                         <i class="bi bi-pencil-square"></i> Edit
                                                     </button>
-                                                    <a href="../controller/LeaveTypeController.php?action=toggle_status&id=<?php echo $type['id']; ?>&csrf_token=<?php echo getCsrfToken(); ?>" class="btn btn-sm <?php echo $type['is_active'] ? 'btn-outline-warning' : 'btn-outline-success'; ?> rounded-3" onclick="return confirm('Toggle status for this leave type?');">
+                                                    <a href="../controller/LeaveTypeController.php?action=toggle_status&id=<?php echo $type['id']; ?>&csrf_token=<?php echo getCsrfToken(); ?>" class="btn btn-sm <?php echo $type['is_active'] ? 'btn-outline-warning' : 'btn-outline-success'; ?> rounded-3" data-confirm="Are you sure you want to toggle the status of this leave type?" data-confirm-title="Toggle Leave Status">
                                                         <i class="bi bi-power"></i> <?php echo $type['is_active'] ? 'Disable' : 'Enable'; ?>
                                                     </a>
                                                 </div>

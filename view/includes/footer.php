@@ -87,6 +87,25 @@ if (!isset($assetPath)) {
     </div>
 </div>
 
+<!-- Global Reusable Confirmation Modal (Replaces browser localhost confirm popups) -->
+<div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-labelledby="globalConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 rounded-4 shadow-lg text-center p-3">
+            <div class="modal-body p-3">
+                <div class="mb-3 text-warning">
+                    <i class="bi bi-exclamation-circle-fill display-4"></i>
+                </div>
+                <h5 class="fw-bold mb-2 font-heading" id="globalConfirmTitle">Confirm Action</h5>
+                <p class="text-muted small mb-4" id="globalConfirmMessage">Are you sure you want to perform this action?</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn btn-light rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary rounded-3 px-4 fw-semibold" id="globalConfirmOkBtn">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- JS Scripts -->
 <script src="<?php echo $assetPath; ?>js/bootstrap5.bundle.min.js"></script>
 <script src="<?php echo $assetPath; ?>js/app-ui.js"></script>

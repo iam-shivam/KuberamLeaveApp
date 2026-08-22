@@ -114,10 +114,10 @@ $canManage = hasPermission('holiday.manage');
                                                             <i class="bi <?php echo $isActive ? 'bi-eye-slash-fill' : 'bi-eye-fill'; ?>"></i>
                                                         </button>
                                                     </form>
-                                                    <form action="../controller/HolidayController.php" method="post" class="d-inline ms-1" onsubmit="return confirm('Are you sure you want to remove this company holiday?');">
+                                                    <form action="../controller/HolidayController.php" method="post" class="d-inline ms-1">
                                                         <?php renderCsrfField(); ?>
                                                         <input type="hidden" name="holiday_id" value="<?php echo $hRow['id']; ?>">
-                                                        <button type="submit" name="btnDeleteHoliday" class="btn btn-sm btn-outline-danger" title="Delete Holiday">
+                                                        <button type="submit" name="btnDeleteHoliday" class="btn btn-sm btn-outline-danger" title="Delete Holiday" data-confirm="Are you sure you want to remove this company holiday?" data-confirm-title="Delete Holiday">
                                                             <i class="bi bi-trash-fill"></i>
                                                         </button>
                                                     </form>

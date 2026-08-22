@@ -6,7 +6,9 @@
 window.exportTableToCSV = function (tableId, filename = 'kuberam_report.csv') {
     const table = document.getElementById(tableId);
     if (!table) {
-        alert('Report table not found for export.');
+        if (window.showToast) {
+            showToast('Report table not found for export.', 'danger', 'Export Notice');
+        }
         return;
     }
 

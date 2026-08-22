@@ -80,8 +80,14 @@ include("includes/header.php");
                         <h4 class="mb-1 fw-bold text-white"><i class="bi bi-plus-circle-dotted me-2"></i>Leave Allocations</h4>
                         <p class="mb-0 text-white-50">Assign employee-specific or organization-wide leave balances manually.</p>
                     </div>
-                    <div>
-                        <button type="button" class="btn btn-light btn-lg text-primary fw-bold rounded-3 shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#addAllocationModal">
+                    <div class="d-flex align-items-center gap-2">
+                        <form action="../controller/LeaveAllocationController.php?action=run_monthly_accruals" method="POST" class="d-inline">
+                            <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
+                            <button type="submit" class="btn btn-outline-light text-white fw-bold rounded-3 shadow-sm" data-confirm="Run automated monthly accrual sweep for 1.0 Day Sick Leave & 1.0 Day Annual Leave for all active employees?" data-confirm-title="Run Monthly Accrual Sweep">
+                                <i class="bi bi-arrow-repeat me-1"></i>Run Monthly Accrual Sweep
+                            </button>
+                        </form>
+                        <button type="button" class="btn btn-light text-primary fw-bold rounded-3 shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#addAllocationModal">
                             <i class="bi bi-plus-circle-fill me-2"></i>+ Allocate Leave
                         </button>
                     </div>

@@ -106,71 +106,118 @@ class LeaveCreditModel extends DbOperation
     }
 
     /**
-     * Automatically allocate monthly Sick Leave (+1 credit) up to sick_leave_max_balance (default 12)
+     * Process automated monthly leave accruals (+1 day Sick Leave and +1 day Annual/Earned Leave)
+     * Automatically executes for all active verified employees for the current YYYY-MM
      */
-    public function processMonthlySickLeaveAllocations()
+    public function processMonthlyLeaveAccruals($targetYearMonth = null)
     {
         $conn = $this->getConnection();
+        $currentMonth = $targetYearMonth ? $targetYearMonth : date('Y-m');
 
-        $objSetting = new SystemSetting();
-        $monthlyCredit = floatval($objSetting->getSetting('sick_leave_monthly_credit', '1.00'));
-        $maxCap = floatval($objSetting->getSetting('sick_leave_max_balance', '12.00'));
-        $currentMonth = date('Y-m');
+        // Fetch Leave Type IDs for Sick Leave (SL) and Annual/Earned Leave (EL/AL)
+        $autoLeaveTypes = [];
+        $ltSql = "SELECT `id`, `leave_code`, `leave_name`, `max_annual_allocation` FROM `leave_types` WHERE `leave_code` IN ('SL', 'EL', 'AL') AND `is_active` = 1";
+        $ltRes = mysqli_query($conn, $ltSql);
+        if ($ltRes) {
+            while ($row = mysqli_fetch_assoc($ltRes)) {
+                $autoLeaveTypes[] = $row;
+            }
+        }
 
-        // Get all active employees
+        if (empty($autoLeaveTypes)) {
+            return 0;
+        }
+
+        // Ensure tracking table exists
+        mysqli_query($conn, "CREATE TABLE IF NOT EXISTS `monthly_leave_accruals` (
+            `id` INT(11) NOT NULL AUTO_INCREMENT,
+            `employee_code` VARCHAR(50) NOT NULL,
+            `leave_type_id` INT(11) NOT NULL,
+            `year_month` VARCHAR(7) NOT NULL,
+            `days_credited` DECIMAL(5,2) NOT NULL DEFAULT 1.00,
+            `accrued_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `uk_emp_type_ym` (`employee_code`, `leave_type_id`, `year_month`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8;");
+
+        // Get all verified active employees
         $empSql = "SELECT `eEmployeeCodeNumber` FROM `employeeinfo` WHERE `eEmployeeVerification` = 1";
         $empRes = mysqli_query($conn, $empSql);
 
+        $accruedCount = 0;
+
         if ($empRes) {
             while ($empRow = mysqli_fetch_assoc($empRes)) {
-                $empCode = $empRow['eEmployeeCodeNumber'];
+                $empCode = mysqli_real_escape_string($conn, $empRow['eEmployeeCodeNumber']);
 
-                // Check if already allocated for this YYYY-MM
-                $chkSql = "SELECT `id` FROM `sick_leave_allocations` WHERE `employee_code` = '$empCode' AND `year_month` = '$currentMonth'";
-                $chkRes = mysqli_query($conn, $chkSql);
+                foreach ($autoLeaveTypes as $lType) {
+                    $typeId = intval($lType['id']);
+                    $typeName = htmlspecialchars($lType['leave_name']);
+                    $maxAnnual = floatval($lType['max_annual_allocation'] > 0 ? $lType['max_annual_allocation'] : 12.00);
 
-                if ($chkRes && mysqli_num_rows($chkRes) == 0) {
-                    // Get current sick leave balance
-                    $balSql = "SELECT `total_credited`, `used_days`, `current_balance` FROM `leave_credits` WHERE `employee_code` = '$empCode' AND `leave_type_id` = 1";
-                    $balRes = mysqli_query($conn, $balSql);
+                    // Monthly increment rate: 1.0 Day
+                    $monthlyRate = 1.00;
 
-                    $currentTotal = 0.00;
-                    $usedDays = 0.00;
-                    if ($balRes && ($bRow = mysqli_fetch_assoc($balRes))) {
-                        $currentTotal = floatval($bRow['total_credited']);
-                        $usedDays = floatval($bRow['used_days']);
+                    // Check if already accrued for this employee, leave_type, and year_month
+                    $chkSql = "SELECT `id` FROM `monthly_leave_accruals` 
+                               WHERE `employee_code` = '$empCode' AND `leave_type_id` = $typeId AND `year_month` = '$currentMonth'";
+                    $chkRes = mysqli_query($conn, $chkSql);
+
+                    if ($chkRes && mysqli_num_rows($chkRes) == 0) {
+                        // 1. Get current balance summary
+                        $summary = $this->getBalanceSummary($empCode, $typeId);
+                        $oldCredited = $summary['total_credited'];
+                        $usedDays = $summary['used_days'];
+
+                        // Check if capped by max_annual_allocation
+                        $newCredited = min($maxAnnual, $oldCredited + $monthlyRate);
+                        $actualAdded = $newCredited - $oldCredited;
+
+                        if ($actualAdded > 0) {
+                            $newCurrent = max(0.00, $newCredited - $usedDays);
+
+                            // Update employee_leave_allocations
+                            $upAllocSql = "INSERT INTO `employee_leave_allocations` (`employee_code`, `leave_type_id`, `allocated_days`) 
+                                           VALUES ('$empCode', $typeId, $newCredited) 
+                                           ON DUPLICATE KEY UPDATE `allocated_days` = $newCredited";
+                            mysqli_query($conn, $upAllocSql);
+
+                            // Update leave_credits
+                            $upCredSql = "INSERT INTO `leave_credits` (`employee_code`, `leave_type_id`, `total_credited`, `used_days`, `current_balance`) 
+                                          VALUES ('$empCode', $typeId, $newCredited, $usedDays, $newCurrent) 
+                                          ON DUPLICATE KEY UPDATE `total_credited` = $newCredited, `current_balance` = $newCurrent";
+                            mysqli_query($conn, $upCredSql);
+
+                            // Insert into leave_ledger
+                            $reason = "Automated Monthly Accrual - $typeName ($currentMonth)";
+                            $ledgerSql = "INSERT INTO `leave_ledger` (`employee_code`, `leave_type_id`, `transaction_type`, `days`, `balance_after`, `reason`, `created_by`, `created_at`) 
+                                          VALUES ('$empCode', $typeId, 'CREDIT', $actualAdded, $newCurrent, '$reason', 'SYSTEM', NOW())";
+                            mysqli_query($conn, $ledgerSql);
+
+                            // Structured audit log
+                            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+                            $auditSql = "INSERT INTO `leave_balance_audit` (`action`, `created_by`, `target_employee`, `leave_type_id`, `previous_value`, `new_value`, `details`, `ip_address`)
+                                         VALUES ('AUTOMATIC_MONTHLY_ACCRUAL', 'SYSTEM', '$empCode', $typeId, $oldCredited, $newCredited, '$reason', '$ip')";
+                            mysqli_query($conn, $auditSql);
+
+                            $accruedCount++;
+                        }
+
+                        // Record in monthly_leave_accruals to prevent duplicate monthly credit
+                        $recSql = "INSERT IGNORE INTO `monthly_leave_accruals` (`employee_code`, `leave_type_id`, `year_month`, `days_credited`, `accrued_at`) 
+                                   VALUES ('$empCode', $typeId, '$currentMonth', $monthlyRate, NOW())";
+                        mysqli_query($conn, $recSql);
                     }
-
-                    // Cap total credit at maxCap
-                    $newTotal = min($maxCap, $currentTotal + $monthlyCredit);
-                    $added = $newTotal - $currentTotal;
-
-                    if ($added > 0) {
-                        $newCurrent = $newTotal - $usedDays;
-                        // Update credits
-                        $upSql = "INSERT INTO `leave_credits` (`employee_code`, `leave_type_id`, `total_credited`, `used_days`, `current_balance`) 
-                                  VALUES ('$empCode', 1, $newTotal, $usedDays, $newCurrent) 
-                                  ON DUPLICATE KEY UPDATE `total_credited` = $newTotal, `current_balance` = $newCurrent";
-                        mysqli_query($conn, $upSql);
-
-                        // Log in immutable ledger
-                        $ledgerSql = "INSERT INTO `leave_ledger` (`employee_code`, `leave_type_id`, `transaction_type`, `days`, `balance_after`, `reason`, `created_by`, `created_at`) 
-                                      VALUES ('$empCode', 1, 'CREDIT', $added, $newCurrent, 'Automatic Monthly Sick Leave Allocation ($currentMonth)', 'SYSTEM', NOW())";
-                        mysqli_query($conn, $ledgerSql);
-
-                        // Structured audit log
-                        $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-                        $auditSql = "INSERT INTO `leave_balance_audit` (`action`, `created_by`, `target_employee`, `leave_type_id`, `previous_value`, `new_value`, `details`, `ip_address`)
-                                     VALUES ('AUTOMATIC_SICK_ALLOCATION', 'SYSTEM', '$empCode', 1, $currentTotal, $newTotal, 'Automatic Monthly Sick Leave ($currentMonth)', '$ip')";
-                        mysqli_query($conn, $auditSql);
-                    }
-
-                    // Mark allocation recorded
-                    $allocSql = "INSERT IGNORE INTO `sick_leave_allocations` (`employee_code`, `year_month`, `allocated_at`) VALUES ('$empCode', '$currentMonth', NOW())";
-                    mysqli_query($conn, $allocSql);
                 }
             }
         }
+
+        return $accruedCount;
+    }
+
+    public function processMonthlySickLeaveAllocations()
+    {
+        return $this->processMonthlyLeaveAccruals();
     }
 
     /**

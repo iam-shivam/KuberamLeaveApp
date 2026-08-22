@@ -91,6 +91,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: ../view/ManageCredits.php?emp=" . urlencode($empCode));
         exit();
     }
+
+    if ($action === 'run_monthly_accruals') {
+        $count = $objCredit->processMonthlyLeaveAccruals();
+        if ($count > 0) {
+            $_SESSION['appSuccess'] = "Monthly Accrual Sweep Completed: Successfully credited $count automated monthly leave records (1.0 Day Sick Leave & 1.0 Day Annual Leave).";
+        } else {
+            $_SESSION['appSuccess'] = "Monthly Accrual Sweep Completed: All active employees have already received their automated monthly leave credits for " . date('F Y') . ".";
+        }
+        header("Location: ../view/ManageCredits.php");
+        exit();
+    }
 }
 
 header("Location: ../view/ManageCredits.php");

@@ -74,10 +74,18 @@ function checkOwnership($resourceEmployeeCode) {
     }
 }
 
-function logAuditEvent($action, $description) {
-    if (isset($_SESSION['officeUserCode'])) {
-        $rbac = new RbacModel();
-        $rbac->logAudit($_SESSION['officeUserCode'], $action, $description);
+if (!function_exists('logAuditEvent')) {
+    function logAuditEvent($action, $description) {
+        $empCode = $_SESSION['officeUserCode'] ?? 'SYSTEM';
+        if (file_exists(__DIR__ . '/../../model/RbacModel.php')) {
+            require_once(__DIR__ . '/../../model/RbacModel.php');
+        }
+        if (class_exists('RbacModel')) {
+            try {
+                $rbac = new RbacModel();
+                $rbac->logAudit($empCode, $action, $description);
+            } catch (Exception $e) {}
+        }
     }
 }
 

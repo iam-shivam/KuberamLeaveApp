@@ -1,4 +1,7 @@
-<?php include_once("DbOperationModel.php");?>
+<?php 
+include_once("DbOperationModel.php");
+require_once(__DIR__ . "/../view/includes/security.php");
+?>
 <?php
 	
 	class Login extends DbOperation
@@ -72,12 +75,18 @@
 					$this->check = 1;
 
 					// Log audit event
-					logAuditEvent('USER_LOGIN', "User " . $row['eEmployeeCodeNumber'] . " logged in successfully.");
+					if (function_exists('logAuditEvent')) {
+						logAuditEvent('USER_LOGIN', "User " . $row['eEmployeeCodeNumber'] . " logged in successfully.");
+					}
 				} else {
-					logAuditEvent('FAILED_LOGIN', "Failed login attempt for user identifier: " . htmlspecialchars($officeUserName));
+					if (function_exists('logAuditEvent')) {
+						logAuditEvent('FAILED_LOGIN', "Failed login attempt for user identifier: " . htmlspecialchars($officeUserName));
+					}
 				}
 			} else {
-				logAuditEvent('FAILED_LOGIN', "Failed login attempt for unknown user identifier: " . htmlspecialchars($officeUserName));
+				if (function_exists('logAuditEvent')) {
+					logAuditEvent('FAILED_LOGIN', "Failed login attempt for unknown user identifier: " . htmlspecialchars($officeUserName));
+				}
 			}
 
 			if ($this->check == 0)

@@ -120,10 +120,10 @@ $isAdmin = ($userRoleId == 2 || $isSuperAdmin);
                                 foreach ($balances as $b) {
                                     $cName = htmlspecialchars($b['leave_name'] ?? 'Leave');
                                     $cCode = htmlspecialchars($b['leave_code'] ?? 'LV');
-                                    $avail = number_format($b['available_balance'], 1);
-                                    $used = number_format($b['used_days'], 1);
-                                    $tot = number_format($b['total_credited'], 1);
-                                    echo "<tr><td><span class='badge bg-secondary me-1'>$cCode</span><strong>$cName</strong></td><td>{$tot}d</td><td>{$used}d</td><td><strong class='text-success'>{$avail}d</strong></td></tr>";
+                                    $avail = function_exists('formatLeaveDays') ? formatLeaveDays($b['available_balance']) : $b['available_balance'];
+                                    $used = function_exists('formatLeaveDays') ? formatLeaveDays($b['used_days']) : $b['used_days'];
+                                    $tot = function_exists('formatLeaveDays') ? formatLeaveDays($b['total_credited']) : $b['total_credited'];
+                                    echo "<tr><td><span class='badge bg-secondary me-1'>$cCode</span><strong>$cName</strong></td><td>{$tot} Days</td><td>{$used} Days</td><td><strong class='text-success'>{$avail} Days</strong></td></tr>";
                                 }
                                 echo "</tbody></table></div>";
                             }

@@ -81,6 +81,19 @@ function logAuditEvent($action, $description) {
     }
 }
 
+/**
+ * Clean day formatting helper (e.g., 12.00 -> '12', 2.50 -> '2.5')
+ */
+if (!function_exists('formatLeaveDays')) {
+    function formatLeaveDays($days) {
+        $floatDays = floatval($days);
+        if (floor($floatDays) == $floatDays) {
+            return (string)intval($floatDays);
+        }
+        return (string)round($floatDays, 2);
+    }
+}
+
 // Session Timeout Management (30 Minutes = 1800 Seconds)
 $sessionTimeout = 1800;
 if (isset($_SESSION['LAST_ACTIVITY']) && (time() - $_SESSION['LAST_ACTIVITY'] > $sessionTimeout)) {

@@ -131,9 +131,9 @@ $employeesRes = ($empType == 1 || $empType == 2) ? $objEmp->getAllEmp() : null;
                                                 <span class="badge-status <?php echo $txClass; ?>"><?php echo htmlspecialchars($row['transaction_type']); ?></span>
                                             </td>
                                             <td class="fw-bold <?php echo ($row['transaction_type'] == 'CREDIT') ? 'text-success' : 'text-danger'; ?>">
-                                                <?php echo ($row['transaction_type'] == 'CREDIT' ? '+' : '-') . number_format($row['days'], 1); ?>
+                                                <?php echo ($row['transaction_type'] == 'CREDIT' ? '+' : '-') . formatLeaveDays($row['days']); ?>
                                             </td>
-                                            <td class="fw-semibold text-primary"><?php echo number_format($row['balance_after'], 1); ?> Days</td>
+                                            <td class="fw-semibold text-primary"><?php echo formatLeaveDays($row['balance_after']); ?> Days</td>
                                             <td class="small text-muted" style="max-width: 250px;"><?php echo htmlspecialchars($row['reason']); ?></td>
                                             <td class="small text-muted"><?php echo htmlspecialchars($row['created_by']); ?></td>
                                         </tr>

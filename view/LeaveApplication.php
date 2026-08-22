@@ -21,6 +21,7 @@ $objCredit->processMonthlySickLeaveAllocations();
 // Fetch Applicable Leave Types and Balance Summaries dynamically for the logged-in user
 $objType = new LeaveTypeModel();
 $applicableLeaveTypes = $objType->getApplicableLeaveTypesForEmployee($userCode);
+$allocatedLeaveTypes = $objType->getAllocatedLeaveTypesForEmployee($userCode);
 $leaveSummaries = [];
 $hasPersonalAllocations = false;
 
@@ -154,7 +155,7 @@ if ($isSuperAdmin) {
                     </div>
                     <div>
                         <button type="button" class="btn btn-light btn-lg text-primary fw-bold rounded-3 shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#seekLeaveModal">
-                            <i class="bi bi-plus-circle-fill me-2"></i>+ Seek Leave
+                            <i class="bi bi-plus-circle-fill me-2"></i>+ Leave Application
                         </button>
                     </div>
                 </div>
@@ -289,9 +290,9 @@ if ($isSuperAdmin) {
                                 <div class="stat-card">
                                     <div>
                                         <div class="stat-label"><?php echo htmlspecialchars($ltInfo['leave_name']); ?></div>
-                                        <div class="stat-val text-<?php echo $badgeClass; ?>"><?php echo number_format($sum['available_balance'], 1); ?> Days</div>
+                                        <div class="stat-val text-<?php echo $badgeClass; ?>"><?php echo formatLeaveDays($sum['available_balance']); ?> Days</div>
                                         <small class="text-muted" style="font-size: 0.75rem;">
-                                            Total: <?php echo number_format($sum['total_credited'], 1); ?> | Used: <?php echo number_format($sum['used_days'], 1); ?>
+                                            Total: <?php echo formatLeaveDays($sum['total_credited']); ?> | Used: <?php echo formatLeaveDays($sum['used_days']); ?>
                                         </small>
                                     </div>
                                     <div class="stat-icon <?php echo $badgeClass; ?>">
@@ -499,7 +500,7 @@ if ($isSuperAdmin) {
                         <form action="../controller/LeaveApplicationController.php" method="POST" enctype="multipart/form-data">
                             <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
                             <div class="modal-header border-0 pb-0">
-                                <h5 class="modal-title fw-bold"><i class="bi bi-calendar-plus-fill me-2 text-primary"></i>+ Seek Leave</h5>
+                                <h5 class="modal-title fw-bold"><i class="bi bi-calendar-plus-fill me-2 text-primary"></i>+ New Leave Application</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
                             <div class="modal-body p-4">
@@ -510,31 +511,32 @@ if ($isSuperAdmin) {
                                         <input type="text" class="form-control bg-light text-dark fw-bold" value="<?php echo htmlspecialchars($_SESSION['officeUserName'] . ' (' . $userCode . ')'); ?>" readonly>
                                     </div>
 
-                                    <!-- 2. Leave Category Dropdown (Database ONLY) -->
+                                    <!-- 2. Leave Category Dropdown (Allocated Active Leave Types ONLY) -->
                                     <div class="col-12">
                                         <label class="form-label fw-semibold text-dark">Leave Type <span class="text-danger">*</span></label>
-                                        <?php if (empty($applicableLeaveTypes)): ?>
+                                        <?php if (empty($allocatedLeaveTypes)): ?>
                                             <div class="alert alert-warning border-0 p-3 rounded-3 mb-0">
-                                                <i class="bi bi-exclamation-triangle-fill me-1"></i> No leave types configured yet.
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i> No leave allocation is currently available.
                                                 <?php if ($isSuperAdmin): ?>
                                                     <div class="mt-2">
-                                                        <a href="ManageLeaveTypes.php" class="btn btn-sm btn-primary rounded-pill"><i class="bi bi-plus-circle me-1"></i>+ Add Leave Type</a>
+                                                        <a href="ManageCredits.php" class="btn btn-sm btn-primary rounded-pill"><i class="bi bi-plus-circle me-1"></i>+ Allocate Leave</a>
                                                     </div>
                                                 <?php else: ?>
-                                                    <span class="d-block mt-1 text-muted small">Please contact HR/Admin to configure leave categories.</span>
+                                                    <span class="d-block mt-1 text-muted small">Please contact HR/Admin to assign leave allocations.</span>
                                                 <?php endif; ?>
                                             </div>
                                         <?php else: ?>
                                             <select name="livEmplivType" id="seek_leave_type" class="form-select form-select-lg" onchange="toggleDocumentField()" required>
                                                 <option value="">Select Leave Type ▼</option>
-                                                <?php foreach ($applicableLeaveTypes as $lt): ?>
+                                                <?php foreach ($allocatedLeaveTypes as $lt): ?>
                                                     <?php 
                                                     $tId = intval($lt['id']);
                                                     $sum = $leaveSummaries[$tId]['summary'] ?? ['available_balance' => 0];
                                                     $reqDoc = !empty($lt['requires_document']) ? 1 : 0;
+                                                    $availStr = formatLeaveDays($sum['available_balance']);
                                                     ?>
                                                     <option value="<?php echo $tId; ?>" data-reqdoc="<?php echo $reqDoc; ?>">
-                                                        <?php echo htmlspecialchars($lt['leave_name']) . ' (' . htmlspecialchars($lt['leave_code']) . ') — Available: ' . number_format($sum['available_balance'], 1) . ' days'; ?>
+                                                        <?php echo htmlspecialchars($lt['leave_name']) . ' (' . htmlspecialchars($lt['leave_code']) . ') — Available: ' . $availStr . ' days'; ?>
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>

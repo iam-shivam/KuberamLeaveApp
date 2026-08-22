@@ -17,10 +17,10 @@ $objUser = new User();
 $resultForUser = $objUser->getUserInformation();
 $userData = mysqli_fetch_array($resultForUser);
 
-// Fetch Sick & Annual leave balances from LeaveCreditModel
-$objCredit = new LeaveCreditModel();
-$sickSummary = $objCredit->getBalanceSummary($userCode, 1);
-$annualSummary = $objCredit->getBalanceSummary($userCode, 2);
+// Fetch all active employee leave allocations dynamically
+require_once("../model/LeaveAllocationModel.php");
+$objAlloc = new LeaveAllocationModel();
+$userAllocations = $objAlloc->getAllocationsForEmployee($userCode);
 ?>
 
 <div id="app-wrapper">
@@ -154,20 +154,24 @@ $annualSummary = $objCredit->getBalanceSummary($userCode, 2);
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            <tr>
-                                                <td class="fw-bold text-warning"><i class="bi bi-bandaid-fill me-1"></i>Sick Leave</td>
-                                                <td><?php echo number_format($sickSummary['total_credited'], 1); ?> Days</td>
-                                                <td><?php echo number_format($sickSummary['used_days'], 1); ?> Days</td>
-                                                <td><?php echo number_format($sickSummary['reserved_balance'], 1); ?> Days</td>
-                                                <td class="fw-bold text-success"><?php echo number_format($sickSummary['available_balance'], 1); ?> Days</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="fw-bold text-primary"><i class="bi bi-calendar-check-fill me-1"></i>Annual Leave</td>
-                                                <td><?php echo number_format($annualSummary['total_credited'], 1); ?> Days</td>
-                                                <td><?php echo number_format($annualSummary['used_days'], 1); ?> Days</td>
-                                                <td><?php echo number_format($annualSummary['reserved_balance'], 1); ?> Days</td>
-                                                <td class="fw-bold text-success"><?php echo number_format($annualSummary['available_balance'], 1); ?> Days</td>
-                                            </tr>
+                                            <?php if (empty($userAllocations)): ?>
+                                                <tr>
+                                                    <td colspan="5" class="text-center py-3 text-muted">No active leave allocations assigned.</td>
+                                                </tr>
+                                            <?php else: ?>
+                                                <?php foreach ($userAllocations as $alloc): ?>
+                                                    <tr>
+                                                        <td class="fw-bold text-dark">
+                                                            <span class="badge bg-secondary me-1"><?php echo htmlspecialchars($alloc['leave_code']); ?></span>
+                                                            <?php echo htmlspecialchars($alloc['leave_name']); ?>
+                                                        </td>
+                                                        <td><?php echo formatLeaveDays($alloc['total_credited']); ?> Days</td>
+                                                        <td><?php echo formatLeaveDays($alloc['used_days']); ?> Days</td>
+                                                        <td><?php echo formatLeaveDays($alloc['reserved_balance']); ?> Days</td>
+                                                        <td class="fw-bold text-success"><?php echo formatLeaveDays($alloc['available_balance']); ?> Days</td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
                                         </tbody>
                                     </table>
                                 </div>
@@ -200,20 +204,24 @@ $annualSummary = $objCredit->getBalanceSummary($userCode, 2);
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            <tr>
-                                                <td class="fw-bold text-warning"><i class="bi bi-bandaid-fill me-1"></i>Sick Leave</td>
-                                                <td><?php echo number_format($sickSummary['total_credited'], 1); ?> Days</td>
-                                                <td><?php echo number_format($sickSummary['used_days'], 1); ?> Days</td>
-                                                <td><?php echo number_format($sickSummary['reserved_balance'], 1); ?> Days</td>
-                                                <td class="fw-bold text-success"><?php echo number_format($sickSummary['available_balance'], 1); ?> Days</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="fw-bold text-primary"><i class="bi bi-calendar-check-fill me-1"></i>Annual Leave</td>
-                                                <td><?php echo number_format($annualSummary['total_credited'], 1); ?> Days</td>
-                                                <td><?php echo number_format($annualSummary['used_days'], 1); ?> Days</td>
-                                                <td><?php echo number_format($annualSummary['reserved_balance'], 1); ?> Days</td>
-                                                <td class="fw-bold text-success"><?php echo number_format($annualSummary['available_balance'], 1); ?> Days</td>
-                                            </tr>
+                                            <?php if (empty($userAllocations)): ?>
+                                                <tr>
+                                                    <td colspan="5" class="text-center py-3 text-muted">No active leave allocations assigned.</td>
+                                                </tr>
+                                            <?php else: ?>
+                                                <?php foreach ($userAllocations as $alloc): ?>
+                                                    <tr>
+                                                        <td class="fw-bold text-dark">
+                                                            <span class="badge bg-secondary me-1"><?php echo htmlspecialchars($alloc['leave_code']); ?></span>
+                                                            <?php echo htmlspecialchars($alloc['leave_name']); ?>
+                                                        </td>
+                                                        <td><?php echo formatLeaveDays($alloc['total_credited']); ?> Days</td>
+                                                        <td><?php echo formatLeaveDays($alloc['used_days']); ?> Days</td>
+                                                        <td><?php echo formatLeaveDays($alloc['reserved_balance']); ?> Days</td>
+                                                        <td class="fw-bold text-success"><?php echo formatLeaveDays($alloc['available_balance']); ?> Days</td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
                                         </tbody>
                                     </table>
                                 </div>

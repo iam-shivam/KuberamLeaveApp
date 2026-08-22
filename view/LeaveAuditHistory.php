@@ -126,9 +126,9 @@ if ($auditLogsRes) {
                                             </td>
                                             <td>
                                                 <?php if ($log['previous_value'] !== null && $log['new_value'] !== null): ?>
-                                                    <span class="text-muted"><?php echo number_format($log['previous_value'], 1); ?></span>
+                                                    <span class="text-muted"><?php echo formatLeaveDays($log['previous_value']); ?></span>
                                                     <i class="bi bi-arrow-right mx-1 text-primary"></i>
-                                                    <span class="fw-bold text-success"><?php echo number_format($log['new_value'], 1); ?></span>
+                                                    <span class="fw-bold text-success"><?php echo formatLeaveDays($log['new_value']); ?></span>
                                                 <?php else: ?>
                                                     <span class="text-muted">N/A</span>
                                                 <?php endif; ?>

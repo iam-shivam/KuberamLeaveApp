@@ -58,7 +58,7 @@ $isOwner = ($applicantCode === $currentUserCode);
                             </div>
                             <div class="small text-muted">
                                 <strong><?php echo $fromDate; ?></strong> to <strong><?php echo $toDate; ?></strong>
-                                <span class="badge bg-success-subtle text-success border border-success-subtle ms-2"><?php echo $days; ?> Day(s)</span>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle ms-2"><?php echo function_exists('formatLeaveDays') ? formatLeaveDays($days) : $days; ?> Day(s)</span>
                             </div>
                         </div>
                     </div>

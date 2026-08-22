@@ -234,4 +234,35 @@ class LeaveTypeModel extends DbOperation
 
         return $applicableTypes;
     }
+
+    /**
+     * Resolve active leave types that have explicit employee allocations or active balances assigned
+     */
+    public function getAllocatedLeaveTypesForEmployee($employeeCode)
+    {
+        $conn = $this->getConnection();
+        $safeCode = mysqli_real_escape_string($conn, trim($employeeCode));
+
+        $applicableTypes = $this->getApplicableLeaveTypesForEmployee($safeCode);
+        $allocatedTypes = [];
+
+        foreach ($applicableTypes as $lt) {
+            $typeId = intval($lt['id']);
+            
+            // Check if explicit leave_credits or employee_leave_allocations record exists with allocation > 0
+            $check1 = mysqli_query($conn, "SELECT 1 FROM `leave_credits` WHERE `employee_code` = '$safeCode' AND `leave_type_id` = $typeId AND (`total_credited` > 0 OR `available_balance` > 0) LIMIT 1");
+            if ($check1 && mysqli_num_rows($check1) > 0) {
+                $allocatedTypes[] = $lt;
+                continue;
+            }
+
+            $check2 = mysqli_query($conn, "SELECT 1 FROM `employee_leave_allocations` WHERE `employee_code` = '$safeCode' AND `leave_type_id` = $typeId AND `allocated_days` > 0 LIMIT 1");
+            if ($check2 && mysqli_num_rows($check2) > 0) {
+                $allocatedTypes[] = $lt;
+                continue;
+            }
+        }
+
+        return $allocatedTypes;
+    }
 }

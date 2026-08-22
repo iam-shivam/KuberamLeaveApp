@@ -24,10 +24,10 @@ $objType = new LeaveTypeModel();
 $allTypesRes = $objType->getAllLeaveTypes(false);
 
 $deptObj = new Department();
-$departments = $deptObj->getAllDepartmentInfo();
+$departments = $deptObj->getAllDpt(" ASC");
 
 $desiObj = new Designation();
-$designations = $desiObj->getAllDesignationInfo();
+$designations = $desiObj->getAllDesi();
 
 $empObj = new Employee();
 $employeesRes = $empObj->getAllEmp();
@@ -282,8 +282,8 @@ if ($allTypesRes) {
                                                                         if ($designations) {
                                                                             mysqli_data_seek($designations, 0);
                                                                             while ($ds = mysqli_fetch_assoc($designations)) {
-                                                                                $sel = in_array($ds['designationId'], $type['applicability']['designations']) ? 'selected' : '';
-                                                                                echo "<option value='{$ds['designationId']}' $sel>" . htmlspecialchars($ds['designationName']) . "</option>";
+                                                                                $sel = in_array($ds['desiId'], $type['applicability']['designations']) ? 'selected' : '';
+                                                                                echo "<option value='{$ds['desiId']}' $sel>" . htmlspecialchars($ds['desiDesignationName']) . "</option>";
                                                                             }
                                                                         }
                                                                         ?>

@@ -40,14 +40,15 @@
   document.addEventListener('DOMContentLoaded', function () {
     updateThemeIcon(initialTheme);
 
-    const themeToggleBtn = document.getElementById('theme-toggle-btn');
-    if (themeToggleBtn) {
-      themeToggleBtn.addEventListener('click', function () {
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('#theme-toggle-btn');
+      if (btn) {
+        e.preventDefault();
         const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
         const nextTheme = current === 'dark' ? 'light' : 'dark';
         setTheme(nextTheme);
-      });
-    }
+      }
+    });
 
     // --- Sidebar Toggle ---
     const sidebar = document.getElementById('app-sidebar');

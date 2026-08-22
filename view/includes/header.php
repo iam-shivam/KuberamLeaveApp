@@ -29,6 +29,15 @@ if (!isset($pageTitle)) {
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/bootstrap-icons.min.css">
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/modern-app.css">
     
+    <!-- Instant Theme Initializer Script -->
+    <script>
+    (function () {
+        var storedTheme = localStorage.getItem('kuberam_theme_pref');
+        var theme = storedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-bs-theme', theme);
+    })();
+    </script>
+
     <!-- JS Vendor Libraries (FullCalendar, Chart.js, Export Helpers) -->
     <script src="<?php echo $assetPath; ?>js/fullcalendar.min.js"></script>
     <script src="<?php echo $assetPath; ?>js/chart.min.js"></script>

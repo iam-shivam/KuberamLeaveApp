@@ -3,6 +3,8 @@ include_once("../model/LeaveApplicationModel.php");
 include_once("../model/LeaveCreditModel.php");
 include_once("../model/HolidayModel.php");
 include_once("../model/EmployeeModel.php");
+include_once("../model/LeaveTypeModel.php");
+include_once("../model/LeavePolicyModel.php");
 
 if (!isset($_SESSION['officeUserName'])) {
     header("Location: ../index.php");
@@ -16,9 +18,21 @@ $empType = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
 $objCredit = new LeaveCreditModel();
 $objCredit->processMonthlySickLeaveAllocations();
 
-// Fetch Balance Summaries (Sick = 1, Annual = 2)
-$sickSummary = $objCredit->getBalanceSummary($userCode, 1);
-$annualSummary = $objCredit->getBalanceSummary($userCode, 2);
+// Fetch Applicable Leave Types and Balance Summaries dynamically for the logged-in user
+$objType = new LeaveTypeModel();
+$applicableLeaveTypes = $objType->getApplicableLeaveTypesForEmployee($userCode);
+$leaveSummaries = [];
+foreach ($applicableLeaveTypes as $lt) {
+    $tId = intval($lt['id']);
+    $leaveSummaries[$tId] = [
+        'info' => $lt,
+        'summary' => $objCredit->getBalanceSummary($userCode, $tId)
+    ];
+}
+
+// Fallbacks for legacy references
+$sickSummary = isset($leaveSummaries[1]) ? $leaveSummaries[1]['summary'] : $objCredit->getBalanceSummary($userCode, 1);
+$annualSummary = isset($leaveSummaries[2]) ? $leaveSummaries[2]['summary'] : $objCredit->getBalanceSummary($userCode, 2);
 
 // Fetch Upcoming Holiday
 $objHoliday = new HolidayModel();
@@ -43,6 +57,7 @@ $totalEmployeesCount = 0;
 $incompleteProfilesCount = 0;
 $pendingDocsCount = 0;
 $totalAdminsCount = 0;
+$totalLeaveTypesCount = count($applicableLeaveTypes);
 
 if ($isAdmin) {
     try {
@@ -71,14 +86,14 @@ if ($isAdmin) {
         <main id="app-content">
             <!-- App Alerts / Errors (Inline) -->
             <?php if (isset($_SESSION['appSuccess'])): ?>
-                <div class="alert alert-success border-0 rounded-3 p-3 mb-4 d-flex align-items-center gap-2">
+                <div class="alert alert-success border-0 rounded-3 p-3 mb-4 d-flex align-items-center gap-2 shadow-sm">
                     <i class="bi bi-check-circle-fill fs-5"></i>
                     <div><?php echo htmlspecialchars($_SESSION['appSuccess']); unset($_SESSION['appSuccess']); ?></div>
                 </div>
             <?php endif; ?>
 
             <?php if (isset($_SESSION['onboarding_status']) && $_SESSION['onboarding_status'] === 'INCOMPLETE'): ?>
-                <div class="card-modern bg-warning-subtle border-warning mb-4">
+                <div class="card-modern bg-warning-subtle border-warning mb-4 shadow-sm">
                     <div class="card-body-modern d-flex align-items-center justify-content-between flex-wrap gap-3 p-3">
                         <div class="d-flex align-items-center gap-3">
                             <div class="avatar-circle-sm bg-warning text-dark fs-5 fw-bold">
@@ -138,71 +153,47 @@ if ($isAdmin) {
                     <div class="col-12 col-sm-6 col-xl-3">
                         <div class="stat-card">
                             <div>
-                                <div class="stat-label">System Admins</div>
-                                <div class="stat-val text-success"><?php echo $totalAdminsCount; ?></div>
-                                <small class="text-muted">Super Admins & HR Managers</small>
+                                <div class="stat-label">Active Leave Types</div>
+                                <div class="stat-val text-success"><?php echo $totalLeaveTypesCount; ?></div>
+                                <small class="text-muted">Centralized Categories</small>
                             </div>
                             <div class="stat-icon success">
-                                <i class="bi bi-shield-lock-fill"></i>
+                                <i class="bi bi-gear-wide-connected"></i>
                             </div>
                         </div>
                     </div>
                 </div>
             <?php endif; ?>
 
-            <!-- Stat Cards Widgets Row (Personal Balances & Holidays) -->
+            <!-- Dynamic Personal Leave Balances Widgets Row -->
             <div class="row g-3 mb-4">
-                <!-- 1. Sick Leave Balance Widget -->
-                <div class="col-12 col-sm-6 col-xl-3">
-                    <div class="stat-card">
-                        <div>
-                            <div class="stat-label">Sick Leave Balance</div>
-                            <div class="stat-val text-warning"><?php echo number_format($sickSummary['available_balance'], 1); ?> Days</div>
-                            <small class="text-muted" style="font-size: 0.75rem;">
-                                Total: <?php echo number_format($sickSummary['total_credited'], 1); ?> | Reserved: <?php echo number_format($sickSummary['reserved_balance'], 1); ?>
-                            </small>
-                        </div>
-                        <div class="stat-icon warning">
-                            <i class="bi bi-bandaid-fill"></i>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. Annual Leave Balance Widget -->
-                <div class="col-12 col-sm-6 col-xl-3">
-                    <div class="stat-card">
-                        <div>
-                            <div class="stat-label">Annual Leave Balance</div>
-                            <div class="stat-val text-primary"><?php echo number_format($annualSummary['available_balance'], 1); ?> Days</div>
-                            <small class="text-muted" style="font-size: 0.75rem;">
-                                Total: <?php echo number_format($annualSummary['total_credited'], 1); ?> | Reserved: <?php echo number_format($annualSummary['reserved_balance'], 1); ?>
-                            </small>
-                        </div>
-                        <div class="stat-icon primary">
-                            <i class="bi bi-calendar-check-fill"></i>
+                <?php foreach ($leaveSummaries as $tId => $data): ?>
+                    <?php 
+                    $ltInfo = $data['info'];
+                    $sum = $data['summary'];
+                    $badgeClass = ($tId == 1) ? 'warning' : (($tId == 2) ? 'primary' : (($tId == 3) ? 'success' : 'info'));
+                    ?>
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="stat-card">
+                            <div>
+                                <div class="stat-label"><?php echo htmlspecialchars($ltInfo['leave_name']); ?></div>
+                                <div class="stat-val text-<?php echo $badgeClass; ?>"><?php echo number_format($sum['available_balance'], 1); ?> Days</div>
+                                <small class="text-muted" style="font-size: 0.75rem;">
+                                    Total: <?php echo number_format($sum['total_credited'], 1); ?> | Reserved: <?php echo number_format($sum['reserved_balance'], 1); ?>
+                                </small>
+                            </div>
+                            <div class="stat-icon <?php echo $badgeClass; ?>">
+                                <i class="bi bi-wallet2"></i>
+                            </div>
                         </div>
                     </div>
-                </div>
+                <?php endforeach; ?>
 
-                <!-- 3. Pending Requests Count Widget -->
+                <!-- Upcoming Holiday Widget -->
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="stat-card">
                         <div>
-                            <div class="stat-label">My Pending Requests</div>
-                            <div class="stat-val text-info"><?php echo intval($recomCount + $finalCount); ?></div>
-                            <small class="text-muted" style="font-size: 0.75rem;">In review workflow</small>
-                        </div>
-                        <div class="stat-icon indigo">
-                            <i class="bi bi-clock-history"></i>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 4. Upcoming Holiday Widget -->
-                <div class="col-12 col-sm-6 col-xl-3">
-                    <div class="stat-card">
-                        <div>
-                            <div class="stat-label">Upcoming Holiday</div>
+                            <div class="stat-label">Upcoming Company Holiday</div>
                             <div class="stat-val text-success" style="font-size: 1.1rem; line-height: 1.2;">
                                 <?php echo $nextHoliday ? htmlspecialchars($nextHoliday['holiday_name']) : 'No Upcoming'; ?>
                             </div>
@@ -211,7 +202,7 @@ if ($isAdmin) {
                             </small>
                         </div>
                         <div class="stat-icon success">
-                            <i class="bi bi-award-fill"></i>
+                            <i class="bi bi-calendar-event-fill"></i>
                         </div>
                     </div>
                 </div>
@@ -221,7 +212,7 @@ if ($isAdmin) {
             <div class="row g-4 mb-4">
                 <!-- Left Column: Leave Application Form / Review -->
                 <div class="col-12 col-lg-5 col-xl-4">
-                    <div class="card-modern h-100">
+                    <div class="card-modern h-100 shadow-sm">
                         <div class="card-header-modern">
                             <h5 class="m-0 font-heading fw-bold fs-6">
                                 <i class="bi bi-file-earmark-plus-fill text-primary me-2"></i>Apply for Leave
@@ -236,6 +227,7 @@ if ($isAdmin) {
                                 $empLeaveReason = isset($_SESSION['livReason']) ? $_SESSION['livReason'] : '';
                                 $empLeaveDays = isset($_SESSION['LeaveDays']) ? $_SESSION['LeaveDays'] : '';
                                 $empLeaveType = isset($_SESSION['livEmplivType']) ? $_SESSION['livEmplivType'] : 1;
+                                $selectedLt = isset($leaveSummaries[$empLeaveType]) ? $leaveSummaries[$empLeaveType]['info']['leave_name'] : 'Leave';
                                 ?>
 
                                 <!-- Final Review Step Form -->
@@ -266,7 +258,7 @@ if ($isAdmin) {
                                     <div class="p-3 bg-body-tertiary rounded-3 border mb-3 small">
                                         <div class="d-flex justify-content-between mb-1">
                                             <span class="text-muted">Leave Type:</span>
-                                            <span class="fw-bold text-primary"><?php echo ($empLeaveType == 1) ? 'Sick Leave' : 'Annual Leave'; ?></span>
+                                            <span class="fw-bold text-primary"><?php echo htmlspecialchars($selectedLt); ?></span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
                                             <span class="text-muted">Duration:</span>
@@ -287,31 +279,23 @@ if ($isAdmin) {
                                 </form>
 
                             <?php else: ?>
-                                <!-- Initial Application Form -->
+                                <!-- Initial Application Form with Dynamic Leave Types -->
                                 <form role="form" action="../controller/LeaveApplicationController.php" method="post">
                                     <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
-                                    <!-- Leave Type Selection -->
+                                    <!-- Dynamic Leave Type Selection -->
                                     <div class="mb-3">
                                         <label class="form-label text-muted small fw-semibold">Select Leave Category</label>
-                                        <div class="leave-type-grid">
-                                            <label class="leave-type-option">
-                                                <input type="radio" name="livEmplivType" value="1" checked required>
-                                                <div class="leave-type-card p-3 border rounded-3 text-center">
-                                                    <i class="bi bi-bandaid-fill fs-4 text-warning d-block mb-1"></i>
-                                                    <span class="fw-bold d-block small">Sick Leave</span>
-                                                    <small class="text-muted d-block" style="font-size: 0.7rem;">Available: <?php echo number_format($sickSummary['available_balance'], 1); ?>d</small>
-                                                </div>
-                                            </label>
-
-                                            <label class="leave-type-option">
-                                                <input type="radio" name="livEmplivType" value="2" required>
-                                                <div class="leave-type-card p-3 border rounded-3 text-center">
-                                                    <i class="bi bi-calendar-check-fill fs-4 text-primary d-block mb-1"></i>
-                                                    <span class="fw-bold d-block small">Annual Leave</span>
-                                                    <small class="text-muted d-block" style="font-size: 0.7rem;">Available: <?php echo number_format($annualSummary['available_balance'], 1); ?>d</small>
-                                                </div>
-                                            </label>
-                                        </div>
+                                        <select name="livEmplivType" class="form-select form-select-lg fw-semibold" required>
+                                            <?php foreach ($leaveSummaries as $tId => $data): ?>
+                                                <?php 
+                                                $ltInfo = $data['info'];
+                                                $sum = $data['summary'];
+                                                ?>
+                                                <option value="<?php echo $tId; ?>">
+                                                    <?php echo htmlspecialchars($ltInfo['leave_name']) . ' (' . htmlspecialchars($ltInfo['leave_code']) . ') — ' . number_format($sum['available_balance'], 1) . ' days available'; ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
                                     </div>
 
                                     <div class="row g-2 mb-3">
@@ -338,6 +322,7 @@ if ($isAdmin) {
                                             <option value="">-- Select Colleague --</option>
                                             <?php
                                             if ($allEmployeesRes) {
+                                                mysqli_data_seek($allEmployeesRes, 0);
                                                 while ($empR = mysqli_fetch_array($allEmployeesRes)) {
                                                     if ($empR['eEmployeeCodeNumber'] != $userCode) {
                                                         echo "<option value='" . htmlspecialchars($empR['eEmployeeCodeNumber']) . "'>" . htmlspecialchars($empR['eFirstName'] . " " . $empR['eLastName'] . " (" . $empR['eEmployeeCodeNumber'] . ")") . "</option>";
@@ -348,13 +333,18 @@ if ($isAdmin) {
                                         </select>
                                     </div>
 
-                                    <div class="mb-4">
+                                    <div class="mb-3">
+                                        <label for="livAddress" class="form-label text-muted small fw-semibold">Address During Leave</label>
+                                        <input type="text" name="livAddress" id="livAddress" class="form-control" placeholder="Contact address / location" required>
+                                    </div>
+
+                                    <div class="mb-3">
                                         <label for="livReason" class="form-label text-muted small fw-semibold">Reason for Leave</label>
-                                        <textarea name="livReason" id="livReason" rows="2" class="form-control" placeholder="Provide reason..." required></textarea>
+                                        <textarea name="livReason" id="livReason" rows="2" class="form-control" placeholder="Brief explanation..." required></textarea>
                                     </div>
 
                                     <button type="submit" name="btnSubmit" class="btn btn-primary-kuberam w-100 py-2.5 font-heading fw-semibold">
-                                        <i class="bi bi-arrow-right-circle me-1"></i> Proceed to Review
+                                        <i class="bi bi-arrow-right-circle-fill me-1"></i> Proceed to Review
                                     </button>
                                 </form>
                             <?php endif; ?>
@@ -362,87 +352,77 @@ if ($isAdmin) {
                     </div>
                 </div>
 
-                <!-- Right Column: My Applications & Timeline Progress -->
+                <!-- Right Column: Personal Application History -->
                 <div class="col-12 col-lg-7 col-xl-8">
-                    <div class="card-modern h-100">
-                        <div class="card-header-modern">
+                    <div class="card-modern h-100 shadow-sm">
+                        <div class="card-header-modern d-flex justify-content-between align-items-center">
                             <h5 class="m-0 font-heading fw-bold fs-6">
-                                <i class="bi bi-clock-history text-primary me-2"></i>My Leave History & Status Timeline
+                                <i class="bi bi-clock-history text-primary me-2"></i>My Leave History & Status
                             </h5>
+                            <span class="badge bg-light text-dark border fw-normal">Logged User: <?php echo htmlspecialchars($userCode); ?></span>
                         </div>
                         <div class="card-body-modern p-0">
-                            <div class="table-responsive-modern">
-                                <table class="table-modern">
-                                    <thead>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="bg-light text-muted uppercase small">
                                         <tr>
-                                            <th>Applied Date</th>
-                                            <th>Leave Type</th>
-                                            <th>Period</th>
+                                            <th class="ps-4">Ref #</th>
+                                            <th>Type</th>
+                                            <th>From / To Date</th>
                                             <th>Days</th>
-                                            <th>Status</th>
-                                            <th>Action</th>
+                                            <th>Recommendation</th>
+                                            <th>Final Status</th>
+                                            <th class="pe-4 text-end">Action</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <?php
-                                        $rowCount = 0;
-                                        if ($userHistoryRes) {
-                                            while ($hRow = mysqli_fetch_array($userHistoryRes)) {
-                                                $rowCount++;
-                                                $leaveName = ($hRow['lLeaveId'] == 1) ? 'Sick Leave' : 'Annual Leave';
-                                                $isPending     = ($hRow['lIsApproved'] == 0 && $hRow['lIsRecomanded'] == 0);
-                                                $isRecommended = ($hRow['lIsApproved'] == 0 && $hRow['lIsRecomanded'] == 1);
-
-                                                // Status badge
-                                                if ($hRow['lIsApproved'] == 1) {
-                                                    $statusBadge = '<span class="badge-status approved"><i class="bi bi-check-circle-fill me-1"></i>Approved</span>';
-                                                } elseif ($hRow['lIsApproved'] == -1) {
-                                                    $statusBadge = '<span class="badge-status rejected"><i class="bi bi-x-circle-fill me-1"></i>Declined</span>';
-                                                } elseif ($isRecommended) {
-                                                    $statusBadge = '<span class="badge-status info"><i class="bi bi-hand-thumbs-up-fill me-1"></i>Recommended</span>';
-                                                } else {
-                                                    $statusBadge = '<span class="badge-status pending"><i class="bi bi-clock me-1"></i>Pending Review</span>';
-                                                }
-                                        ?>
+                                        if ($userHistoryRes && mysqli_num_rows($userHistoryRes) > 0) {
+                                            while ($row = mysqli_fetch_array($userHistoryRes)) {
+                                                $lId = $row['lId'];
+                                                $lType = intval($row['lLeaveId']);
+                                                $lTypeStr = isset($leaveSummaries[$lType]) ? $leaveSummaries[$lType]['info']['leave_code'] : (($lType == 1) ? 'SL' : 'EL');
+                                                $fromDate = date('M d, Y', strtotime($row['lLeaveFromDate']));
+                                                $toDate = date('M d, Y', strtotime($row['lLeaveToDate']));
+                                                $days = $row['lTotalLeaveDays'];
+                                                $isRecom = $row['lIsRecomanded'];
+                                                $isAppr = $row['lIsApproved'];
+                                                ?>
                                                 <tr>
-                                                    <td class="text-muted small"><?php echo htmlspecialchars($hRow['lApplyDate']); ?></td>
-                                                    <td class="fw-bold text-primary"><?php echo htmlspecialchars($leaveName); ?></td>
-                                                    <td class="small fw-medium"><?php echo htmlspecialchars($hRow['lLeaveFromDate']); ?> to <?php echo htmlspecialchars($hRow['lLeaveToDate']); ?></td>
-                                                    <td class="fw-bold"><?php echo htmlspecialchars($hRow['lTotalLeaveDays']); ?> Days</td>
-                                                    <td><?php echo $statusBadge; ?></td>
+                                                    <td class="ps-4 fw-semibold">#<?php echo $lId; ?></td>
+                                                    <td><span class="badge bg-secondary"><?php echo htmlspecialchars($lTypeStr); ?></span></td>
+                                                    <td class="small"><?php echo $fromDate . ' - ' . $toDate; ?></td>
+                                                    <td class="fw-bold"><?php echo $days; ?>d</td>
                                                     <td>
-                                                        <?php if ($isPending): ?>
-                                                            <form method="post" action="../controller/LeaveApplicationController.php" class="withdraw-form" style="display:inline;">
-                                                                <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
-                                                                <input type="hidden" name="btnWithdrawLeave" value="<?php echo intval($hRow['lId']); ?>">
-                                                                <button type="button"
-                                                                        class="btn btn-sm btn-outline-danger btn-withdraw"
-                                                                        data-from="<?php echo htmlspecialchars($hRow['lLeaveFromDate']); ?>"
-                                                                        data-to="<?php echo htmlspecialchars($hRow['lLeaveToDate']); ?>">
-                                                                    <i class="bi bi-x-circle me-1"></i>Withdraw
-                                                                </button>
-                                                            </form>
+                                                        <?php if ($isRecom == 1): ?>
+                                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Recommended</span>
+                                                        <?php elseif ($isRecom == -1): ?>
+                                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Not Recommended</span>
                                                         <?php else: ?>
-                                                            <span class="text-muted small">—</span>
+                                                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle">Pending Rec.</span>
                                                         <?php endif; ?>
                                                     </td>
+                                                    <td>
+                                                        <?php if ($isAppr == 1): ?>
+                                                            <span class="badge bg-success">Approved</span>
+                                                        <?php elseif ($isAppr == -1): ?>
+                                                            <span class="badge bg-danger">Rejected</span>
+                                                        <?php else: ?>
+                                                            <span class="badge bg-warning text-dark">Pending Final</span>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                    <td class="pe-4 text-end">
+                                                        <a href="printApplicationForUser.php?id=<?php echo $lId; ?>" target="_blank" class="btn btn-sm btn-outline-secondary rounded-3">
+                                                            <i class="bi bi-printer"></i> Print
+                                                        </a>
+                                                    </td>
                                                 </tr>
-                                        <?php
+                                                <?php
                                             }
+                                        } else {
+                                            echo "<tr><td colspan='7' class='text-center py-5 text-muted'><i class='bi bi-inbox fs-2 d-block mb-2'></i>No leave applications submitted yet.</td></tr>";
                                         }
                                         ?>
-
-                                        <?php if ($rowCount == 0): ?>
-                                            <tr>
-                                                <td colspan="6" class="p-0">
-                                                    <div class="empty-state">
-                                                        <i class="bi bi-inbox empty-state-icon"></i>
-                                                        <div class="empty-state-title">No Leave Applications</div>
-                                                        <div class="empty-state-desc">You have not submitted any leave applications yet.</div>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        <?php endif; ?>
                                     </tbody>
                                 </table>
                             </div>
@@ -453,186 +433,5 @@ if ($isAdmin) {
         </main>
     </div>
 </div>
-
-<!-- Withdraw Confirmation Modal -->
-<div id="withdrawModal" class="kuberam-modal-overlay">
-    <div class="kuberam-modal-card">
-        <div class="kuberam-modal-header">
-            <div class="kuberam-modal-icon-wrap danger">
-                <i class="bi bi-trash3-fill"></i>
-            </div>
-            <div>
-                <div class="kuberam-modal-title">Withdraw Leave Application?</div>
-                <div class="kuberam-modal-subtitle">This action cannot be undone.</div>
-            </div>
-        </div>
-        <p id="withdrawModalBody" class="kuberam-modal-body"></p>
-        <div class="kuberam-modal-footer">
-            <button id="withdrawCancelBtn" class="kuberam-modal-btn cancel">
-                <i class="bi bi-x-lg me-1"></i>Cancel
-            </button>
-            <button id="withdrawConfirmBtn" class="kuberam-modal-btn danger">
-                <i class="bi bi-trash3 me-1"></i>Yes, Withdraw
-            </button>
-        </div>
-    </div>
-</div>
-
-<style>
-/* ── Theme-aware Kuberam Modal ──────────────────────────────── */
-.kuberam-modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-}
-.kuberam-modal-overlay.active {
-    display: flex;
-}
-.kuberam-modal-card {
-    background: var(--app-surface);
-    border: 1px solid var(--app-border);
-    border-radius: 20px;
-    padding: 2rem;
-    max-width: 440px;
-    width: 100%;
-    box-shadow: 0 25px 60px rgba(0,0,0,0.25);
-    animation: kuberamModalIn .22s cubic-bezier(.34,1.56,.64,1);
-}
-@keyframes kuberamModalIn {
-    from { opacity:0; transform: scale(.92) translateY(-12px); }
-    to   { opacity:1; transform: scale(1)   translateY(0); }
-}
-.kuberam-modal-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 1rem;
-}
-.kuberam-modal-icon-wrap {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.4rem;
-    flex-shrink: 0;
-}
-.kuberam-modal-icon-wrap.danger {
-    background: rgba(239,68,68,.12);
-    color: var(--kuberam-rose, #ef4444);
-}
-.kuberam-modal-title {
-    font-family: var(--font-heading);
-    font-weight: 700;
-    font-size: 1.05rem;
-    color: var(--app-text);
-    line-height: 1.3;
-}
-.kuberam-modal-subtitle {
-    font-size: .8rem;
-    color: var(--app-text-muted);
-    margin-top: 2px;
-}
-.kuberam-modal-body {
-    font-size: .9rem;
-    color: var(--app-text-muted);
-    line-height: 1.6;
-    margin: 0 0 1.5rem 0;
-    padding: 1rem;
-    background: var(--app-surface-hover);
-    border-radius: 10px;
-    border: 1px solid var(--app-border-subtle);
-}
-.kuberam-modal-footer {
-    display: flex;
-    gap: .75rem;
-    justify-content: flex-end;
-}
-.kuberam-modal-btn {
-    display: inline-flex;
-    align-items: center;
-    padding: .55rem 1.4rem;
-    border-radius: 10px;
-    font-family: var(--font-heading);
-    font-weight: 600;
-    font-size: .875rem;
-    cursor: pointer;
-    border: none;
-    transition: all .18s ease;
-}
-.kuberam-modal-btn.cancel {
-    background: var(--app-surface-hover);
-    color: var(--app-text);
-    border: 1px solid var(--app-border);
-}
-.kuberam-modal-btn.cancel:hover {
-    background: var(--app-border);
-}
-.kuberam-modal-btn.danger {
-    background: var(--kuberam-rose, #ef4444);
-    color: #fff;
-}
-.kuberam-modal-btn.danger:hover {
-    background: #dc2626;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(239,68,68,.35);
-}
-</style>
-
-<script>
-(function () {
-    const modal      = document.getElementById('withdrawModal');
-    const modalBody  = document.getElementById('withdrawModalBody');
-    const confirmBtn = document.getElementById('withdrawConfirmBtn');
-    const cancelBtn  = document.getElementById('withdrawCancelBtn');
-    let pendingForm  = null;
-
-    function openModal(form, from, to) {
-        pendingForm = form;
-        modalBody.textContent = 'You are about to withdraw your leave application from ' + from + ' to ' + to + '. Are you sure you want to proceed?';
-        modal.classList.add('active');
-        document.body.style.overflow = 'hidden';
-    }
-
-    function closeModal() {
-        modal.classList.remove('active');
-        document.body.style.overflow = '';
-        pendingForm = null;
-    }
-
-    document.querySelectorAll('.btn-withdraw').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            openModal(
-                btn.closest('.withdraw-form'),
-                btn.dataset.from,
-                btn.dataset.to
-            );
-        });
-    });
-
-    confirmBtn.addEventListener('click', function () {
-        if (pendingForm) pendingForm.submit();
-        closeModal();
-    });
-
-    cancelBtn.addEventListener('click', closeModal);
-
-    modal.addEventListener('click', function (e) {
-        if (e.target === modal) closeModal();
-    });
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && modal.classList.contains('active')) closeModal();
-    });
-})();
-</script>
 
 <?php include("includes/footer.php"); ?>

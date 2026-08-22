@@ -261,6 +261,12 @@ include_once("ConnectionModel.php");
 			return $result;
 		}
 
+		public function getConnection()
+		{
+			$objConnection = new Connection();
+			return $objConnection->dbConnection();
+		}
+
 	}
 	
 ?>

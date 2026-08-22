@@ -137,7 +137,9 @@ if (isset($_POST['btnFinalSubmit']))
 
         // Notify Admin of new leave application submission
         $objNotif = new NotificationModel();
-        $leaveName = ($livLeaveId == 1) ? 'Sick Leave' : 'Annual Leave';
+        $objType = new LeaveTypeModel();
+        $lt = $objType->getLeaveTypeById($livLeaveId);
+        $leaveName = $lt ? $lt['leave_name'] : 'Leave';
         $objNotif->createNotification(
             'ADMIN', 'LEAVE_SUBMITTED', $newAppId,
             "New Leave Request Submitted",

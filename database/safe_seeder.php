@@ -36,16 +36,21 @@ function runSafeSeeder() {
     
     echo "Running Kuberam Infotech safe bootstrap seeder...\n";
 
-    // 1. First run database migration DDL if required
-    $migFile = __DIR__ . '/migration_employee_rbac_onboarding.sql';
-    if (file_exists($migFile)) {
-        $sql = file_get_contents($migFile);
-        if ($con->multi_query($sql)) {
-            do {
-                if ($result = $con->store_result()) {
-                    $result->free();
-                }
-            } while ($con->more_results() && $con->next_result());
+    // 1. Run database migrations DDL if required
+    $migFiles = [
+        __DIR__ . '/migration_employee_rbac_onboarding.sql',
+        __DIR__ . '/migration_centralized_leave_management.sql'
+    ];
+    foreach ($migFiles as $migFile) {
+        if (file_exists($migFile)) {
+            $sql = file_get_contents($migFile);
+            if ($con->multi_query($sql)) {
+                do {
+                    if ($result = $con->store_result()) {
+                        $result->free();
+                    }
+                } while ($con->more_results() && $con->next_result());
+            }
         }
     }
 

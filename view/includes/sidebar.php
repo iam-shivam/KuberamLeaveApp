@@ -68,11 +68,29 @@ if (class_exists('LeaveApplication')) {
                 </li>
             <?php endif; ?>
 
-            <?php if (hasPermission('leave.allocate') || $isSuperAdmin): ?>
+            <?php if (hasPermission('leave.type.manage') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="ManageLeaveTypes.php" class="nav-link <?php echo ($currentScript == 'ManageLeaveTypes.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-gear-wide-connected"></i>
+                        <span>Leave Types</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <?php if (hasPermission('leave.allocate') || hasPermission('leave.balance.manage') || $isSuperAdmin): ?>
                 <li class="nav-item">
                     <a href="ManageCredits.php" class="nav-link <?php echo ($currentScript == 'ManageCredits.php') ? 'active' : ''; ?>">
                         <i class="bi bi-plus-circle-dotted"></i>
-                        <span>Leave Allocation</span>
+                        <span>Leave Allocations</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <?php if (hasPermission('leave.audit.view') || hasPermission('report.view') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="LeaveAuditHistory.php" class="nav-link <?php echo ($currentScript == 'LeaveAuditHistory.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Leave Audit Log</span>
                     </a>
                 </li>
             <?php endif; ?>

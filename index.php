@@ -25,13 +25,15 @@ include("view/includes/header.php");
         </div>
 
         <?php if (isset($_SESSION["LoginError"]) && $_SESSION["LoginError"] == 1): ?>
-            <div class="alert alert-danger d-flex align-items-center gap-2 text-start py-2.5 px-3 mb-4 border-0 rounded-3"
+            <div id="login-error-alert" class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 text-start py-2.5 px-3 mb-4 border-0 rounded-3 shadow-sm"
                 role="alert">
                 <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0"></i>
-                <div class="small">
+                <div class="small flex-grow-1">
                     <strong>Invalid Credentials!</strong> Please check your office code and password.
                 </div>
+                <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
+            <?php unset($_SESSION["LoginError"]); ?>
         <?php endif; ?>
 
         <form role="form" action="controller/LoginController.php" method="post" class="text-start">
@@ -101,6 +103,21 @@ include("view/includes/header.php");
                 passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
                 toggleIcon.className = isPassword ? 'bi bi-eye-slash-fill' : 'bi bi-eye-fill';
             });
+        }
+
+        // Auto-dismiss login error alert after 5 seconds
+        const loginAlert = document.getElementById('login-error-alert');
+        if (loginAlert) {
+            setTimeout(function () {
+                if (window.bootstrap && bootstrap.Alert) {
+                    const alertInstance = bootstrap.Alert.getOrCreateInstance(loginAlert);
+                    alertInstance.close();
+                } else {
+                    loginAlert.style.transition = 'opacity 0.5s ease';
+                    loginAlert.style.opacity = '0';
+                    setTimeout(function() { loginAlert.remove(); }, 500);
+                }
+            }, 5000);
         }
     });
 </script>

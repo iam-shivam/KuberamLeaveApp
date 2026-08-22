@@ -130,6 +130,74 @@ class Mailer
         }
     }
 
+    public function sendOnboardingNotificationEmail($hrEmail, $empName, $empCode)
+    {
+        include_once(__DIR__ . "/SystemSettingModel.php");
+        $objSetting = new SystemSetting();
+        $emailEnabled = ($objSetting->getSetting('email_notifications_enabled', '1') == '1');
+        if (!$emailEnabled || empty($hrEmail)) {
+            return false;
+        }
+
+        include_once(__DIR__ . "/../config/app_config.php");
+        $portalUrl = getAppUrl() . "/view/EmployeeDocuments.php";
+
+        $htmlBody = "
+        <!DOCTYPE html>
+        <html>
+        <body style='font-family: Arial, sans-serif; background-color: #f8fafc; padding: 20px; color: #0f172a;'>
+            <div style='max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; padding: 30px; border: 1px solid #e2e8f0;'>
+                <div style='text-align: center; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0;'>
+                    <h2 style='color: #2563eb; margin: 0;'>Kuberam Infotech</h2>
+                    <p style='color: #64748b; font-size: 14px; margin-top: 5px;'>Employee Management System - HR Notice</p>
+                </div>
+                <div style='padding: 20px 0;'>
+                    <h3 style='color: #0f172a;'>Employee Onboarding Completed</h3>
+                    <p style='color: #475569;'>Employee <strong>" . htmlspecialchars($empName) . "</strong> (Code: <code>" . htmlspecialchars($empCode) . "</code>) has completed their profile onboarding submission.</p>
+                    
+                    <div style='background-color: #f1f5f9; padding: 20px; border-radius: 8px; margin: 20px 0;'>
+                        <p style='margin: 5px 0;'><strong>Submission Status:</strong> <span style='color: #16a34a; font-weight: bold;'>COMPLETED</span></p>
+                        <p style='margin: 5px 0;'><strong>Aadhaar Status:</strong> Submitted for Verification</p>
+                        <p style='margin: 5px 0;'><strong>Bank Details Status:</strong> Recorded</p>
+                    </div>
+
+                    <div style='background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; border-radius: 4px; margin-bottom: 20px;'>
+                        <p style='margin: 0; color: #92400e; font-size: 13px;'>
+                            <strong>Security Notice:</strong> In compliance with Aadhaar privacy regulations, sensitive documents are not attached to emails. Please log in to the portal to securely inspect and verify documents.
+                        </p>
+                    </div>
+
+                    <div style='text-align: center; margin: 30px 0;'>
+                        <a href='" . $portalUrl . "' style='background-color: #2563eb; color: #ffffff; padding: 12px 28px; border-radius: 6px; text-decoration: none; font-weight: bold; display: inline-block;'>View Documents in Portal</a>
+                    </div>
+                </div>
+                <div style='text-align: center; padding-top: 20px; border-top: 1px solid #e2e8f0; color: #94a3b8; font-size: 12px;'>
+                    © " . date('Y') . " Kuberam Infotech. All rights reserved.
+                </div>
+            </div>
+        </body>
+        </html>
+        ";
+
+        try {
+            if (!$this->mailer) {
+                $this->initMailer();
+            }
+            $fromEmail = $objSetting->getSetting('from_email', defined('FROM_EMAIL') ? FROM_EMAIL : 'kuberaminfotech@gmail.com');
+            $fromName = $objSetting->getSetting('from_name', defined('FROM_NAME') ? FROM_NAME : 'Kuberam Infotech HR');
+
+            $message = Swift_Message::newInstance("Employee Document Submission - $empName ($empCode)")
+                ->setFrom(array($fromEmail => $fromName))
+                ->setTo(array($hrEmail => "Kuberam Infotech HR"))
+                ->setBody($htmlBody, 'text/html');
+
+            return $this->mailer->send($message);
+        } catch (Exception $e) {
+            $this->logEmailFallback($hrEmail, "Employee Document Submission - $empName", "Employee Code: $empCode Onboarding Completed", $e->getMessage());
+            return false;
+        }
+    }
+
     private function logEmailFallback($recipient, $subject, $details, $errorMsg)
     {
         $logDir = __DIR__ . '/../logs';

@@ -102,7 +102,7 @@ if (isset($_POST['btnSubmitOnboarding'])) {
         $mailer = new Mailer();
         $hrEmail = defined('FROM_EMAIL') ? FROM_EMAIL : 'kuberaminfotech@gmail.com';
         $empName = isset($_SESSION['user_full_name']) ? $_SESSION['user_full_name'] : $empCode;
-        $mailer->sendWelcomeEmail($hrEmail, $empName, $empCode, 'N/A (Onboarding Completed)');
+        $mailer->sendOnboardingNotificationEmail($hrEmail, $empName, $empCode);
     } catch (Exception $e) {
         // Email failure must not revert onboarding completion
     }

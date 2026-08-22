@@ -98,6 +98,16 @@ function runSafeSeeder() {
     echo "Seeding completed successfully! Standard production credentials & roles initialized.\n";
 }
 
-if (php_sapi_name() === 'cli' || (isset($_GET['action']) && $_GET['action'] === 'seed')) {
+if (php_sapi_name() === 'cli') {
     runSafeSeeder();
+} elseif (isset($_GET['action']) && $_GET['action'] === 'seed') {
+    if (isset($_SESSION['officeUserCode']) && (isset($_SESSION['role_id']) && $_SESSION['role_id'] == 1)) {
+        runSafeSeeder();
+    } else {
+        http_response_code(403);
+        die("Security Error: Public browser execution of database seeder is disabled in production.");
+    }
+} else {
+    http_response_code(403);
+    die("Security Error: Direct browser access to database seeder is denied.");
 }

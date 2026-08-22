@@ -26,20 +26,11 @@ class LeaveCreditModel extends DbOperation
         $safeEmp = mysqli_real_escape_string($conn, $empCode);
         $typeId = intval($leaveTypeId);
 
-        // Determine default annual allocation from LeaveType or Policy
+        // Determine allocation from explicit employee_leave_allocations table (Default 0.00)
         $defaultAlloc = 0.00;
-        $objPolicy = new LeavePolicyModel();
-        $policy = $objPolicy->getPolicyForLeaveType($typeId);
-        if ($policy && isset($policy['annual_allocation'])) {
-            $defaultAlloc = floatval($policy['annual_allocation']);
-        } else {
-            $objType = new LeaveTypeModel();
-            $lt = $objType->getLeaveTypeById($typeId);
-            if ($lt) {
-                $defaultAlloc = floatval($lt['max_annual_allocation']);
-            } else {
-                $defaultAlloc = ($typeId == 1) ? 12.00 : (($typeId == 2) ? 15.00 : (($typeId == 3) ? 18.00 : 5.00));
-            }
+        $allocCheck = mysqli_query($conn, "SELECT `allocated_days` FROM `employee_leave_allocations` WHERE `employee_code` = '$safeEmp' AND `leave_type_id` = $typeId LIMIT 1");
+        if ($allocCheck && ($aRow = mysqli_fetch_assoc($allocCheck))) {
+            $defaultAlloc = floatval($aRow['allocated_days']);
         }
 
         // Fetch or create base credit record

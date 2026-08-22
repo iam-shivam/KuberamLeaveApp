@@ -95,12 +95,6 @@ function runSafeSeeder() {
     $stmt->bind_param("sss", $empCode, $empEmail, $empPassHash);
     $stmt->execute();
 
-    // Seed Leave Credits for BOE0003 if not present
-    $con->query("INSERT IGNORE INTO `leave_credits` (`employee_code`, `leave_type_id`, `total_credited`, `used_days`, `current_balance`) VALUES 
-        ('BOE0003', 1, 12.00, 0.00, 12.00),
-        ('BOE0003', 2, 15.00, 0.00, 15.00),
-        ('BOE0003', 3, 5.00, 0.00, 5.00)");
-
     echo "Seeding completed successfully! Standard production credentials & roles initialized.\n";
 }
 

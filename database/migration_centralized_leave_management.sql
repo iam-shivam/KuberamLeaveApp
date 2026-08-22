@@ -7,6 +7,8 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- 1. Centralized Leave Types Table
+-- Centralized leave_types table structure
+-- Note: Leave types are created dynamically by Super Admin; no default seed entries forced here.
 CREATE TABLE IF NOT EXISTS `leave_types` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
   `leave_code` VARCHAR(20) NOT NULL UNIQUE,
@@ -26,18 +28,6 @@ CREATE TABLE IF NOT EXISTS `leave_types` (
   KEY `idx_leave_code` (`leave_code`),
   KEY `idx_is_active` (`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-
--- Seed Default Leave Types (Preserving 1=Sick, 2=Annual/Earned for backward compatibility with existing leave_credits)
-INSERT INTO `leave_types` (`id`, `leave_code`, `leave_name`, `description`, `max_annual_allocation`, `is_paid`, `is_active`, `requires_approval`, `requires_document`, `applicable_all`) VALUES
-(1, 'SL', 'Sick Leave', 'Medical & sickness leave', 12.00, 1, 1, 1, 0, 1),
-(2, 'EL', 'Earned / Annual Leave', 'Privilege annual leave', 15.00, 1, 1, 1, 0, 1),
-(3, 'CL', 'Casual Leave', 'Short notice personal casual leave', 18.00, 1, 1, 1, 0, 1),
-(4, 'PL', 'Personal Leave', 'Personal leave for employee affairs', 5.00, 1, 1, 1, 0, 1),
-(5, 'ML', 'Maternity Leave', 'Maternity leave for eligible female employees', 180.00, 1, 1, 1, 1, 0),
-(6, 'PATL', 'Paternity Leave', 'Paternity leave for new fathers', 15.00, 1, 1, 1, 0, 0),
-(7, 'COMP', 'Compensatory Leave', 'Compensatory leave for extra working days', 0.00, 1, 1, 1, 0, 1),
-(8, 'SPL', 'Special Leave', 'Special category or emergency leave', 0.00, 1, 1, 1, 0, 1)
-ON DUPLICATE KEY UPDATE `leave_name` = VALUES(`leave_name`), `description` = VALUES(`description`), `max_annual_allocation` = VALUES(`max_annual_allocation`);
 
 -- 2. Normalized Applicability Mapping Tables (Rule #5)
 CREATE TABLE IF NOT EXISTS `leave_type_departments` (

@@ -176,19 +176,15 @@ include("includes/header.php");
                                                 <span class="fw-semibold text-primary"><?php echo htmlspecialchars($row['lTotalLeaveDaysRemain']); ?> Days</span>
                                             </td>
                                             <td class="text-end">
-                                                <div class="btn-group btn-group-sm">
-                                                    <button type="submit" value="<?php echo $row['lId']; ?>" name="btnApproved" class="btn btn-success d-inline-flex align-items-center gap-1">
-                                                        <i class="bi bi-check-circle-fill"></i> Approve
-                                                    </button>
-                                                    <button type="submit" value="<?php echo $row['lId']; ?>" name="btnApplicationDetailsBeforeApprove" class="btn btn-light border d-inline-flex align-items-center gap-1">
-                                                        <i class="bi bi-info-circle"></i> Details
-                                                    </button>
-                                                    <button type="submit" value="<?php echo $row['lId']; ?>" name="btnNotApproved" class="btn btn-danger d-inline-flex align-items-center gap-1" data-confirm="Are you sure you want to decline this leave application?">
-                                                        <i class="bi bi-x-circle-fill"></i> Decline
-                                                    </button>
-                                                </div>
+                                                <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#leaveAppModal_<?php echo $row['lId']; ?>">
+                                                    <i class="bi bi-eye me-1"></i> View
+                                                </button>
                                             </td>
                                         </tr>
+                                        <?php 
+                                        $appRow = $row;
+                                        include("includes/leave-details-modal.php");
+                                        ?>
                                     <?php } ?>
 
                                     <?php if ($rowCount == 0): ?>

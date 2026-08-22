@@ -446,62 +446,15 @@ if ($isSuperAdmin) {
                                                 <?php endif; ?>
                                             </td>
                                             <td class="pe-4 text-end">
-                                                <div class="btn-group">
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 me-1" data-bs-toggle="modal" data-bs-target="#viewModal<?php echo $lId; ?>">
-                                                        <i class="bi bi-eye"></i> View
-                                                    </button>
-                                                    <a href="printApplicationForUser.php?id=<?php echo $lId; ?>" target="_blank" class="btn btn-sm btn-outline-primary rounded-3 me-1">
-                                                        <i class="bi bi-printer"></i> Print
-                                                    </a>
-                                                    <?php if (in_array($isAppr, [0, 1]) && $isRecom !== -1): ?>
-                                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-3" data-bs-toggle="modal" data-bs-target="#cancelModal<?php echo $lId; ?>">
-                                                            <i class="bi bi-x-circle"></i> Cancel
-                                                        </button>
-                                                    <?php endif; ?>
-                                                </div>
+                                                <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#leaveAppModal_<?php echo $lId; ?>">
+                                                    <i class="bi bi-eye me-1"></i> View
+                                                </button>
                                             </td>
                                         </tr>
-
-                                        <!-- View Modal -->
-                                        <div class="modal fade" id="viewModal<?php echo $lId; ?>" tabindex="-1">
-                                            <div class="modal-dialog modal-dialog-centered">
-                                                <div class="modal-content rounded-4 border-0 shadow">
-                                                    <div class="modal-header border-0 pb-0">
-                                                        <h5 class="modal-title fw-bold"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Leave Request #<?php echo $lId; ?> Details</h5>
-                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                                    </div>
-                                                    <div class="modal-body p-4">
-                                                        <div class="p-3 bg-light rounded-3 mb-3">
-                                                            <div class="d-flex justify-content-between mb-2">
-                                                                <span class="text-muted">Category:</span>
-                                                                <strong class="text-primary"><?php echo htmlspecialchars($lTypeStr); ?></strong>
-                                                            </div>
-                                                            <div class="d-flex justify-content-between mb-2">
-                                                                <span class="text-muted">Duration:</span>
-                                                                <span><?php echo $fromDate; ?> to <?php echo $toDate; ?> (<?php echo $days; ?> days)</span>
-                                                            </div>
-                                                            <div class="d-flex justify-content-between mb-2">
-                                                                <span class="text-muted">Applicant:</span>
-                                                                <span><?php echo htmlspecialchars($row['lEmployeeCodeNumberWhoApply']); ?></span>
-                                                            </div>
-                                                        </div>
-                                                        <div class="mb-3">
-                                                            <label class="form-label text-muted small fw-semibold">Reason for Leave</label>
-                                                            <p class="p-3 bg-body-tertiary rounded-3 border text-dark mb-0"><?php echo htmlspecialchars($row['lLeaveReason'] ?: 'No reason specified'); ?></p>
-                                                        </div>
-                                                        <?php if (!empty($row['lCancelReason'])): ?>
-                                                            <div class="mb-3">
-                                                                <label class="form-label text-danger small fw-semibold">Cancellation Reason</label>
-                                                                <p class="p-3 bg-danger-subtle text-danger rounded-3 border border-danger-subtle mb-0"><?php echo htmlspecialchars($row['lCancelReason']); ?></p>
-                                                            </div>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                    <div class="modal-footer border-0 pt-0">
-                                                        <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Close</button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        <?php 
+                                        $appRow = $row;
+                                        include("includes/leave-details-modal.php");
+                                        ?>
 
                                         <!-- Cancel Modal -->
                                         <?php if (in_array($isAppr, [0, 1]) && $isRecom !== -1): ?>

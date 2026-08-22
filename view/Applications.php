@@ -177,16 +177,15 @@ include("includes/header.php");
                                                 <span class="fw-semibold text-primary"><?php echo htmlspecialchars($row['lTotalLeaveDaysRemain']); ?> Days</span>
                                             </td>
                                             <td class="text-end">
-                                                <div class="btn-group btn-group-sm">
-                                                    <button type="submit" value="<?php echo $row['lId']; ?>" name="btnRecomand" class="btn btn-success d-inline-flex align-items-center gap-1">
-                                                        <i class="bi bi-check-lg"></i> Recommend
-                                                    </button>
-                                                    <button type="submit" value="<?php echo $row['lId']; ?>" name="btnApplicationDetails" class="btn btn-light border d-inline-flex align-items-center gap-1">
-                                                        <i class="bi bi-info-circle"></i> Details
-                                                    </button>
-                                                </div>
+                                                <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#leaveAppModal_<?php echo $row['lId']; ?>">
+                                                    <i class="bi bi-eye me-1"></i> View
+                                                </button>
                                             </td>
                                         </tr>
+                                        <?php 
+                                        $appRow = $row;
+                                        include("includes/leave-details-modal.php");
+                                        ?>
                                     <?php } ?>
 
                                     <?php if ($rowCount == 0): ?>

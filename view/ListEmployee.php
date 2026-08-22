@@ -141,32 +141,12 @@ function filterEmployeeTable() {
                                                 <?php endif; ?>
                                             </td>
                                             <td class="text-end">
-                                                <div class="btn-group btn-group-sm">
-                                                    <?php if ($empResult['eEmployeeVerification'] == 1): ?>
-                                                        <button type="submit" value="<?php echo $empResult['eId']; ?>" name="btnVerify" class="btn btn-light border text-danger" title="Deactivate Employee">
-                                                            <i class="bi bi-pause-circle-fill me-1"></i> In-Active
-                                                        </button>
-                                                        <?php if ($empResult['eEmpType'] == 3): ?>
-                                                            <button type="submit" value="<?php echo $empResult['eId']; ?>" name="btnCoordinator" class="btn btn-outline-primary">
-                                                                <i class="bi bi-person me-1"></i> Normal User
-                                                            </button>
-                                                        <?php elseif ($empResult['eEmpType'] == 2): ?>
-                                                            <button type="submit" value="<?php echo $empResult['eId']; ?>" name="btnCoordinator" class="btn btn-primary">
-                                                                <i class="bi bi-shield-check me-1"></i> Coordinator
-                                                            </button>
-                                                        <?php else: ?>
-                                                            <button type="button" class="btn btn-secondary disabled">
-                                                                <i class="bi bi-shield-lock me-1"></i> Admin
-                                                            </button>
-                                                        <?php endif; ?>
-                                                    <?php else: ?>
-                                                        <button type="submit" value="<?php echo $empResult['eId']; ?>" name="btnVerify" class="btn btn-success">
-                                                            <i class="bi bi-check-circle-fill me-1"></i> Verify & Activate
-                                                        </button>
-                                                    <?php endif; ?>
-                                                </div>
+                                                <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#employeeModal_<?php echo $empResult['eId']; ?>">
+                                                    <i class="bi bi-eye me-1"></i> View
+                                                </button>
                                             </td>
                                         </tr>
+                                        <?php include("includes/employee-details-modal.php"); ?>
                                     <?php } ?>
 
                                     <?php if ($rowCount == 0): ?>

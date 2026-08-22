@@ -34,6 +34,32 @@ $objLeaveApp = new LeaveApplication();
 $userHistoryRes = $objLeaveApp->getAllleaveHistory($userCode);
 $objEmp = new Employee();
 $allEmployeesRes = $objEmp->getAllEmp();
+
+$roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : $empType;
+$isSuperAdmin = ($roleId === 1 || $empType === 1);
+$isAdmin = ($roleId === 2 || $isSuperAdmin);
+
+$totalEmployeesCount = 0;
+$incompleteProfilesCount = 0;
+$pendingDocsCount = 0;
+$totalAdminsCount = 0;
+
+if ($isAdmin) {
+    try {
+        $conn = $objCredit->getConnection();
+        $res1 = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM `employeeinfo`");
+        if ($res1 && $r = mysqli_fetch_assoc($res1)) $totalEmployeesCount = intval($r['cnt']);
+
+        $res2 = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM `employeeinfo` WHERE `onboarding_status` = 'INCOMPLETE'");
+        if ($res2 && $r = mysqli_fetch_assoc($res2)) $incompleteProfilesCount = intval($r['cnt']);
+
+        $res3 = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM `employee_documents` WHERE `status` = 'PENDING'");
+        if ($res3 && $r = mysqli_fetch_assoc($res3)) $pendingDocsCount = intval($r['cnt']);
+
+        $res4 = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM `employeeinfo` WHERE `role_id` IN (1, 2) OR `eEmpType` = 1");
+        if ($res4 && $r = mysqli_fetch_assoc($res4)) $totalAdminsCount = intval($r['cnt']);
+    } catch (Exception $e) {}
+}
 ?>
 
 <div id="app-wrapper">
@@ -51,7 +77,80 @@ $allEmployeesRes = $objEmp->getAllEmp();
                 </div>
             <?php endif; ?>
 
-            <!-- Stat Cards Widgets Row -->
+            <?php if (isset($_SESSION['onboarding_status']) && $_SESSION['onboarding_status'] === 'INCOMPLETE'): ?>
+                <div class="card-modern bg-warning-subtle border-warning mb-4">
+                    <div class="card-body-modern d-flex align-items-center justify-content-between flex-wrap gap-3 p-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="avatar-circle-sm bg-warning text-dark fs-5 fw-bold">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                            </div>
+                            <div>
+                                <h6 class="fw-bold m-0 text-dark">Employee Onboarding Profile Incomplete</h6>
+                                <small class="text-muted">Please submit your Aadhaar Card and Bank Details to complete your official HR profile.</small>
+                            </div>
+                        </div>
+                        <a href="Onboarding.php" class="btn btn-warning py-2 px-3 fw-bold font-heading">
+                            <i class="bi bi-shield-check me-1"></i> Complete Profile Now
+                        </a>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($isAdmin): ?>
+                <!-- Super Admin / Admin Executive KPI Cards Row -->
+                <div class="row g-3 mb-4">
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="stat-card">
+                            <div>
+                                <div class="stat-label">Total Employees</div>
+                                <div class="stat-val text-primary"><?php echo $totalEmployeesCount; ?></div>
+                                <small class="text-muted">Registered Personnel</small>
+                            </div>
+                            <div class="stat-icon primary">
+                                <i class="bi bi-people-fill"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="stat-card">
+                            <div>
+                                <div class="stat-label">Pending Approvals</div>
+                                <div class="stat-val text-warning"><?php echo intval($recomCount + $finalCount); ?></div>
+                                <small class="text-muted">Awaiting Admin Action</small>
+                            </div>
+                            <div class="stat-icon warning">
+                                <i class="bi bi-file-earmark-diff-fill"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="stat-card">
+                            <div>
+                                <div class="stat-label">Pending Documents</div>
+                                <div class="stat-val text-danger"><?php echo $pendingDocsCount; ?></div>
+                                <small class="text-muted">Aadhaar/Bank Verifications</small>
+                            </div>
+                            <div class="stat-icon danger">
+                                <i class="bi bi-folder-symlink-fill"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-xl-3">
+                        <div class="stat-card">
+                            <div>
+                                <div class="stat-label">System Admins</div>
+                                <div class="stat-val text-success"><?php echo $totalAdminsCount; ?></div>
+                                <small class="text-muted">Super Admins & HR Managers</small>
+                            </div>
+                            <div class="stat-icon success">
+                                <i class="bi bi-shield-lock-fill"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <!-- Stat Cards Widgets Row (Personal Balances & Holidays) -->
             <div class="row g-3 mb-4">
                 <!-- 1. Sick Leave Balance Widget -->
                 <div class="col-12 col-sm-6 col-xl-3">
@@ -89,9 +188,9 @@ $allEmployeesRes = $objEmp->getAllEmp();
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="stat-card">
                         <div>
-                            <div class="stat-label">Pending Approvals</div>
+                            <div class="stat-label">My Pending Requests</div>
                             <div class="stat-val text-info"><?php echo intval($recomCount + $finalCount); ?></div>
-                            <small class="text-muted" style="font-size: 0.75rem;">Awaiting Admin review</small>
+                            <small class="text-muted" style="font-size: 0.75rem;">In review workflow</small>
                         </div>
                         <div class="stat-icon indigo">
                             <i class="bi bi-clock-history"></i>

@@ -1,12 +1,14 @@
 <?php
 /**
- * Kuberam Infotech - Enterprise Security & Session Guard
- * Provides CSRF protection, secure session timeout management, and input sanitization helpers.
+ * Kuberam Infotech - Enterprise Security, RBAC Guard & Session Protection
+ * Provides CSRF protection, RBAC permission authorization, secure session timeout management, and audit logging.
  */
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
+require_once(__DIR__ . "/../../model/RbacModel.php");
 
 // HTTP Security Headers
 header("X-Content-Type-Options: nosniff");
@@ -21,6 +23,36 @@ function checkAuthenticated() {
     }
 }
 
+/**
+ * Granular Permission Check Helper
+ */
+function hasPermission($permissionKey) {
+    if (!isset($_SESSION['officeUserCode'])) {
+        return false;
+    }
+    $empCode = $_SESSION['officeUserCode'];
+    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
+    
+    // Super Admin override (Role ID 1 or EmpType 1)
+    if ($roleId === 1 || (isset($_SESSION['empType']) && $_SESSION['empType'] == 1)) {
+        return true;
+    }
+
+    $rbac = new RbacModel();
+    return $rbac->hasPermission($empCode, $permissionKey);
+}
+
+/**
+ * Enforce Permission Guard (Returns 403 HTTP response if unauthorized)
+ */
+function checkPermission($permissionKey) {
+    checkAuthenticated();
+    if (!hasPermission($permissionKey)) {
+        http_response_code(403);
+        die("Security Error: Access Denied. You do not have permission ('" . htmlspecialchars($permissionKey) . "') to perform this operation.");
+    }
+}
+
 function checkRoles($allowedRoles) {
     checkAuthenticated();
     $role = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
@@ -32,13 +64,20 @@ function checkRoles($allowedRoles) {
 
 function checkOwnership($resourceEmployeeCode) {
     checkAuthenticated();
-    $role = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
-    if ($role == 1 || $role == 2) {
-        return; // Admins/Coordinators can access other profiles if authorized by page guards
+    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
+    if ($roleId == 1 || $roleId == 2 || hasPermission('document.view') || hasPermission('employee.view')) {
+        return; // Admins/Coordinators can access if authorized by permissions
     }
     if (!isset($_SESSION['officeUserCode']) || $_SESSION['officeUserCode'] !== $resourceEmployeeCode) {
         http_response_code(403);
         die("Security Error: Access Denied. You are not authorized to access another employee's resource.");
+    }
+}
+
+function logAuditEvent($action, $description) {
+    if (isset($_SESSION['officeUserCode'])) {
+        $rbac = new RbacModel();
+        $rbac->logAudit($_SESSION['officeUserCode'], $action, $description);
     }
 }
 
@@ -57,15 +96,19 @@ $_SESSION['LAST_ACTIVITY'] = time();
 // First-Login Guard: Force Password Change
 $currentScript = basename($_SERVER['PHP_SELF']);
 if (isset($_SESSION['requirePasswordChange']) && $_SESSION['requirePasswordChange'] == 1 && $currentScript !== 'changePassword.php' && $currentScript !== 'UserController.php' && $currentScript !== 'LogoutController.php') {
-    if (file_exists('changePassword.php')) {
-        $redirectUrl = 'changePassword.php';
-    } elseif (file_exists('view/changePassword.php')) {
-        $redirectUrl = 'view/changePassword.php';
-    } else {
-        $redirectUrl = '../view/changePassword.php';
-    }
+    $redirectUrl = file_exists('changePassword.php') ? 'changePassword.php' : (file_exists('view/changePassword.php') ? 'view/changePassword.php' : '../view/changePassword.php');
     header("Location: " . $redirectUrl);
     exit();
+}
+
+// First-Login Guard: Force Onboarding for Employees with INCOMPLETE status
+if (isset($_SESSION['isLogin']) && $_SESSION['isLogin'] == 1 && isset($_SESSION['onboarding_status']) && $_SESSION['onboarding_status'] === 'INCOMPLETE') {
+    $exemptScripts = ['Onboarding.php', 'OnboardingController.php', 'LogoutController.php', 'changePassword.php', 'UserController.php', 'DocumentController.php'];
+    if (!in_array($currentScript, $exemptScripts)) {
+        $onboardingUrl = file_exists('Onboarding.php') ? 'Onboarding.php' : (file_exists('view/Onboarding.php') ? 'view/Onboarding.php' : '../view/Onboarding.php');
+        header("Location: " . $onboardingUrl);
+        exit();
+    }
 }
 
 // CSRF Token Helpers
@@ -110,7 +153,6 @@ function kuberamVerifyPassword($plainPassword, $hash) {
     if (password_get_info($hash)['algo'] !== null) {
         return password_verify($plainPassword, $hash);
     }
-    // Fallback for legacy plain text passwords stored in DB
     return ($plainPassword === $hash);
 }
 ?>

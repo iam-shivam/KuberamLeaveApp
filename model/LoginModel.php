@@ -3,12 +3,11 @@
 	
 	class Login extends DbOperation
 	{
-		//This variable discribes that, this user is exist in database or not .
 		var $officeUserName;
 		var $officeUserPass;
 		var $check;
 		var $officeUserIsFound;
-		//-----------------------Set Function
+
 		function setOfficeUserName($officeUserName)
 		{
 		  $this->officeUserName = $officeUserName;
@@ -17,7 +16,6 @@
 		{
 		  $this->officeUserPass = $officeUserPass;
 		}
-		//-----------------------Get Function
 		function getOfficeUserName()
 		{
 		  return $this->officeUserName;
@@ -27,16 +25,15 @@
 		  return $this->officeUserPass;
 		}
 		
-		//-----------------------Method for varify userName and password
-		function dbUserQuery($officeUserName,$officeUserPass)
+		function dbUserQuery($officeUserName, $officeUserPass)
 		{
-			$this->check=0;
+			$this->check = 0;
 			
 			// Load user by username/code or email first (verification status must be active)
 			$sql = "SELECT * FROM `employeeinfo` WHERE (`eEmployeeCodeNumber` = ? OR `eEmailAddress` = ?) AND `eEmployeeVerification` = 1 LIMIT 1";
 			$result = $this->executePrepared($sql, "ss", [$officeUserName, $officeUserName]);
 			
-			if($row = mysqli_fetch_array($result))
+			if ($row = mysqli_fetch_array($result))
 			{
 				include_once(__DIR__ . "/../view/includes/security.php");
 				
@@ -48,13 +45,16 @@
 						$hashedPass = kuberamHashPassword($officeUserPass);
 						$migSql = "UPDATE `employeeinfo` SET `ePassword` = ? WHERE `eEmployeeCodeNumber` = ?";
 						$this->executePrepared($migSql, "ss", [$hashedPass, $row['eEmployeeCodeNumber']]);
-						$row['ePassword'] = $hashedPass; // update in memory
+						$row['ePassword'] = $hashedPass;
 					}
 					
 					// Regenerate session ID to prevent fixation
 					session_regenerate_id(true);
 
-					$_SESSION['empType'] = $row['eEmpType'];
+					$_SESSION['empType'] = intval($row['eEmpType']);
+					$_SESSION['role_id'] = isset($row['role_id']) ? intval($row['role_id']) : (intval($row['eEmpType']) == 1 ? 1 : (intval($row['eEmpType']) == 2 ? 2 : 3));
+					$_SESSION['onboarding_status'] = isset($row['onboarding_status']) ? $row['onboarding_status'] : 'COMPLETED';
+
 					if ($row['eLastLogin'] === null || $officeUserPass === '123') {
 						$_SESSION['requirePasswordChange'] = 1;
 					}
@@ -67,40 +67,44 @@
 					$_SESSION['officeUserName'] = $row['eEmployeeCodeNumber'];
 					$_SESSION['officeUserCode'] = $row['eEmployeeCodeNumber'];
 					$_SESSION['officeUserPass'] = $row['ePassword'];
+					$_SESSION['user_full_name'] = trim($row['eFirstName'] . ' ' . $row['eLastName']);
 					$_SESSION['isLogin'] = 1;
-					$this->check = 1;				
+					$this->check = 1;
+
+					// Log audit event
+					logAuditEvent('USER_LOGIN', "User " . $row['eEmployeeCodeNumber'] . " logged in successfully.");
+				} else {
+					logAuditEvent('FAILED_LOGIN', "Failed login attempt for user identifier: " . htmlspecialchars($officeUserName));
 				}
+			} else {
+				logAuditEvent('FAILED_LOGIN', "Failed login attempt for unknown user identifier: " . htmlspecialchars($officeUserName));
 			}
-			//This if statement will execute For invalid officeUserName or officeUserPass
-			if($this->check==0)
+
+			if ($this->check == 0)
 			{
-				$this->officeUserIsFound=0;
+				$this->officeUserIsFound = 0;
 			}
 		}
 		
-		//-----------------------Method for recovering password
 		function getPasswordByEmail($officeUserEmail)
 		{
-			$this->check=0;
+			$this->check = 0;
 			
 			$sql = "SELECT * FROM `employeeinfo` WHERE `eEmailAddress` = ?";
 			$result = $this->executePrepared($sql, "s", [$officeUserEmail]);
  
-			if($row = mysqli_fetch_array($result))
+			if ($row = mysqli_fetch_array($result))
 			{
-				$this->officeUserIsFound=1;
+				$this->officeUserIsFound = 1;
 				$_SESSION['officeUserName'] = $row['eEmployeeCodeNumber'];
 				$_SESSION['officeUserPass'] = $row['ePassword'];
 				$_SESSION['isLogin'] = 1;
 				$this->check = 1;
 			}
-			//This if statement will execute For invalid officeUserName or officeUserPass
-			if($this->check==0)
+			if ($this->check == 0)
 			{
-				$this->officeUserIsFound=0;
+				$this->officeUserIsFound = 0;
 			}
 		}
-		
 	}
-	
 ?>

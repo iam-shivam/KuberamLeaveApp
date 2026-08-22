@@ -187,5 +187,62 @@ class HolidayModel extends DbOperation
 
         return $chargeableDays;
     }
+
+    /**
+     * Add a new system/company holiday
+     */
+    public function addHoliday($name, $startDate, $endDate, $description, $createdBy)
+    {
+        $startDate = trim($startDate);
+        $endDate = empty($endDate) ? $startDate : trim($endDate);
+        
+        // Prevent duplicate on exact same date
+        $checkSql = "SELECT `id` FROM `company_holidays` WHERE `holiday_date` = ? LIMIT 1";
+        $res = $this->executePrepared($checkSql, "s", [$startDate]);
+        if ($res && mysqli_num_rows($res) > 0) {
+            return false;
+        }
+
+        $sql = "INSERT INTO `company_holidays` (`holiday_name`, `holiday_date`, `start_date`, `end_date`, `description`, `is_active`, `created_by`, `created_at`) 
+                VALUES (?, ?, ?, ?, ?, 1, ?, NOW())";
+        return $this->executePrepared($sql, "ssssss", [$name, $startDate, $startDate, $endDate, $description, $createdBy]);
+    }
+
+    /**
+     * Update an existing holiday
+     */
+    public function updateHoliday($id, $name, $startDate, $endDate, $description, $isActive)
+    {
+        $id = intval($id);
+        $startDate = trim($startDate);
+        $endDate = empty($endDate) ? $startDate : trim($endDate);
+        $isActive = intval($isActive);
+
+        $sql = "UPDATE `company_holidays` 
+                SET `holiday_name` = ?, `holiday_date` = ?, `start_date` = ?, `end_date` = ?, `description` = ?, `is_active` = ? 
+                WHERE `id` = ?";
+        return $this->executePrepared($sql, "sssssii", [$name, $startDate, $startDate, $endDate, $description, $isActive, $id]);
+    }
+
+    /**
+     * Toggle holiday active status
+     */
+    public function toggleHolidayStatus($id, $isActive)
+    {
+        $id = intval($id);
+        $isActive = intval($isActive);
+        $sql = "UPDATE `company_holidays` SET `is_active` = ? WHERE `id` = ?";
+        return $this->executePrepared($sql, "ii", [$isActive, $id]);
+    }
+
+    /**
+     * Delete a holiday
+     */
+    public function deleteHoliday($id)
+    {
+        $id = intval($id);
+        $sql = "DELETE FROM `company_holidays` WHERE `id` = ?";
+        return $this->executePrepared($sql, "i", [$id]);
+    }
 }
 ?>

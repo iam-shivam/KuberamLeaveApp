@@ -159,8 +159,8 @@ if (isset($_POST['btnFinalSubmit']))
 // 3. Admin Final Approval (btnApproved)
 if (isset($_POST['btnApproved']))
 {
-    // RBAC check: only Admin can approve
-    checkRoles([1]);
+    // RBAC check: permission guard
+    checkPermission('leave.approve');
 
     $livId = intval($_POST['btnApproved']);
     $livApprovedBy = $_SESSION['officeUserCode'];
@@ -170,13 +170,12 @@ if (isset($_POST['btnApproved']))
     // Check current application status to prevent double-approval
     $appDetails = $objLeaveApplication->AppliedEmpInfo($livId);
     if ($appDetails && ($appRow = mysqli_fetch_array($appDetails))) {
-        // Safe redirection if already approved
         $_SESSION['appError'] = "This leave application is already approved.";
         header("Location: ../view/RecomandedApplications.php");
         exit();
     }
     
-    // Since AppliedEmpInfo only fetches approved leaves, let's load using direct metadata info
+    // Load application details
     $appDetailsRaw = $objLeaveApplication->empLastApplicationInfo($livId);
     if ($appDetailsRaw && ($appRow = mysqli_fetch_array($appDetailsRaw))) {
         $applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
@@ -187,20 +186,22 @@ if (isset($_POST['btnApproved']))
         $objLeaveApplication->getApproved($livId, $livApprovedBy);
 
         if ($objLeaveApplication->CreatedOrNot) {
-            // Deduct credits strictly upon final approval
+            // Deduct credits strictly upon final approval using existing rules
             $objCredit = new LeaveCreditModel();
             $objCredit->deductOnApproval($applicantCode, $leaveTypeId, $days, $livId, $livApprovedBy);
 
             // Notify Employee
             $objNotif = new NotificationModel();
-            $leaveName = ($leaveTypeId == 1) ? 'Sick Leave' : 'Annual Leave';
+            $leaveName = ($leaveTypeId == 1) ? 'Sick Leave' : (($leaveTypeId == 2) ? 'Annual Leave' : 'Personal Leave');
             $objNotif->createNotification(
                 $applicantCode, 'LEAVE_APPROVED', $livId,
                 "Leave Application Approved",
                 "Your request for $days days of $leaveName (Ref #$livId) has been approved."
             );
 
-            header("Location: ../view/printApplication.php");
+            logAuditEvent('LEAVE_APPROVED', "Approved leave application #$livId for employee $applicantCode ($days days).");
+            $_SESSION['appSuccess'] = "Leave application #$livId for employee $applicantCode ($days day(s) of $leaveName) has been approved successfully.";
+            header("Location: ../view/RecomandedApplications.php");
             exit();
         }
     }

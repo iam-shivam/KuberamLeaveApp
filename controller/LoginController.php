@@ -1,27 +1,32 @@
-<?php include("../model/LoginModel.php")?>
 <?php
+require_once(__DIR__ . "/../model/LoginModel.php");
 
-	if (isset($_POST['btnSubmit']))
-	{
-		$officeUserCode = $_POST["officeUserCode"];
-		$officeUserPass = $_POST["officeUserPass"];
-		
-		$objLogin = new Login();
-		//object declaretion for using Login class. Login class is in LoginModel.php file
-		$objLogin->dbUserQuery($officeUserCode,$officeUserPass);
-		if($objLogin->officeUserIsFound)
-		{
-			if (isset($_SESSION['requirePasswordChange']) && $_SESSION['requirePasswordChange'] == 1) {
-				header("Location:../view/changePassword.php");
-			} else {
-				header("Location:../view/LeaveApplication.php");
-			}
-		}
-		else
-		{
-			//echo $objLogin->officeUserIsFound;
-			$_SESSION["LoginError"] = 1;
-			header("Location:../index.php");
-		}
-	}
+if (isset($_POST['btnSubmit']))
+{
+    $officeUserCode = trim($_POST["officeUserCode"]);
+    $officeUserPass = trim($_POST["officeUserPass"]);
+    
+    $objLogin = new Login();
+    $objLogin->dbUserQuery($officeUserCode, $officeUserPass);
+
+    if ($objLogin->officeUserIsFound)
+    {
+        if (isset($_SESSION['requirePasswordChange']) && $_SESSION['requirePasswordChange'] == 1) {
+            header("Location: ../view/changePassword.php");
+            exit();
+        } elseif (isset($_SESSION['onboarding_status']) && $_SESSION['onboarding_status'] === 'INCOMPLETE') {
+            header("Location: ../view/Onboarding.php");
+            exit();
+        } else {
+            header("Location: ../view/LeaveApplication.php");
+            exit();
+        }
+    }
+    else
+    {
+        $_SESSION["LoginError"] = 1;
+        header("Location: ../index.php");
+        exit();
+    }
+}
 ?>

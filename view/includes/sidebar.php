@@ -3,7 +3,8 @@ if (!isset($assetPath)) {
     $assetPath = file_exists('assets/css/modern-app.css') ? 'assets/' : '../assets/';
 }
 $currentScript = basename($_SERVER['PHP_SELF']);
-$empType = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
+$roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
+$isSuperAdmin = ($roleId === 1 || (isset($_SESSION['empType']) && $_SESSION['empType'] == 1));
 
 // Retrieve pending application counts if model is available
 $recomCount = 0;
@@ -31,12 +32,11 @@ if (class_exists('LeaveApplication')) {
             <img src="<?php echo $assetPath; ?>images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="brand-logo-full sidebar-brand-text">
             <img src="<?php echo $assetPath; ?>images/KuberamInfotechIcon.png" alt="K" class="brand-logo-icon sidebar-brand-icon">
         </a>
-
     </div>
 
     <ul class="sidebar-nav">
-        <?php if ($empType == 1 || $empType == 2): ?>
-            <!-- ADMIN & MANAGER NAVIGATION SUITE -->
+        <?php if ($isSuperAdmin || hasPermission('employee.view') || hasPermission('leave.approve') || hasPermission('role.manage')): ?>
+            <!-- ADMIN & MANAGEMENT SUITE -->
             <li class="nav-header px-3 mb-1 text-muted uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">ADMIN MANAGEMENT SUITE</li>
 
             <li class="nav-item">
@@ -46,48 +46,74 @@ if (class_exists('LeaveApplication')) {
                 </a>
             </li>
 
-            <li class="nav-item">
-                <a href="Applications.php" class="nav-link <?php echo ($currentScript == 'Applications.php') ? 'active' : ''; ?>">
-                    <i class="bi bi-file-earmark-check-fill"></i>
-                    <span>Pending Approvals</span>
-                    <?php if ($recomCount > 0): ?>
-                        <span class="badge bg-danger rounded-pill badge-count"><?php echo $recomCount; ?></span>
-                    <?php endif; ?>
-                </a>
-            </li>
+            <?php if (hasPermission('leave.approve') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="Applications.php" class="nav-link <?php echo ($currentScript == 'Applications.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-file-earmark-check-fill"></i>
+                        <span>Pending Approvals</span>
+                        <?php if ($recomCount > 0): ?>
+                            <span class="badge bg-danger rounded-pill badge-count"><?php echo $recomCount; ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
 
-            <li class="nav-item">
-                <a href="RecomandedApplications.php" class="nav-link <?php echo ($currentScript == 'RecomandedApplications.php') ? 'active' : ''; ?>">
-                    <i class="bi bi-patch-check-fill"></i>
-                    <span>Final Approvals</span>
-                    <?php if ($finalCount > 0): ?>
-                        <span class="badge bg-warning text-dark rounded-pill badge-count"><?php echo $finalCount; ?></span>
-                    <?php endif; ?>
-                </a>
-            </li>
+                <li class="nav-item">
+                    <a href="RecomandedApplications.php" class="nav-link <?php echo ($currentScript == 'RecomandedApplications.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-patch-check-fill"></i>
+                        <span>Final Approvals</span>
+                        <?php if ($finalCount > 0): ?>
+                            <span class="badge bg-warning text-dark rounded-pill badge-count"><?php echo $finalCount; ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
+            <?php endif; ?>
 
-            <li class="nav-item">
-                <a href="ManageCredits.php" class="nav-link <?php echo ($currentScript == 'ManageCredits.php') ? 'active' : ''; ?>">
-                    <i class="bi bi-plus-circle-dotted"></i>
-                    <span>Credit Management</span>
-                </a>
-            </li>
+            <?php if (hasPermission('leave.allocate') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="ManageCredits.php" class="nav-link <?php echo ($currentScript == 'ManageCredits.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-plus-circle-dotted"></i>
+                        <span>Leave Allocation</span>
+                    </a>
+                </li>
+            <?php endif; ?>
 
-            <li class="nav-item">
-                <a href="LeaveLedger.php" class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
-                    <i class="bi bi-journal-text"></i>
-                    <span>Audit Ledger Reports</span>
-                </a>
-            </li>
+            <?php if (hasPermission('employee.view') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="ListEmployee.php" class="nav-link <?php echo (in_array($currentScript, ['ListEmployee.php', 'AddEmployee.php'])) ? 'active' : ''; ?>">
+                        <i class="bi bi-people-fill"></i>
+                        <span>Employee Directory</span>
+                    </a>
+                </li>
+            <?php endif; ?>
 
-            <li class="nav-item">
-                <a href="ListEmployee.php" class="nav-link <?php echo (in_array($currentScript, ['ListEmployee.php', 'AddEmployee.php'])) ? 'active' : ''; ?>">
-                    <i class="bi bi-people-fill"></i>
-                    <span>Employee Directory</span>
-                </a>
-            </li>
+            <?php if (hasPermission('document.view') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="EmployeeDocuments.php" class="nav-link <?php echo ($currentScript == 'EmployeeDocuments.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-folder-check"></i>
+                        <span>Employee Documents</span>
+                    </a>
+                </li>
+            <?php endif; ?>
 
-            <?php if ($empType == 1): ?>
+            <?php if (hasPermission('report.view') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="LeaveLedger.php" class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-journal-text"></i>
+                        <span>Audit Ledger Reports</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <?php if (hasPermission('role.manage') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="ManageRoles.php" class="nav-link <?php echo ($currentScript == 'ManageRoles.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-shield-lock-fill"></i>
+                        <span>Roles & Admins</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <?php if (hasPermission('system.settings') || $isSuperAdmin): ?>
                 <li class="nav-item">
                     <a href="SystemSettings.php" class="nav-link <?php echo ($currentScript == 'SystemSettings.php') ? 'active' : ''; ?>">
                         <i class="bi bi-gear-fill"></i>
@@ -119,7 +145,14 @@ if (class_exists('LeaveApplication')) {
             <li class="nav-item">
                 <a href="LeaveApplication.php" class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
                     <i class="bi bi-calendar-range-fill"></i>
-                    <span>Leave Portal</span>
+                    <span>Portal Dashboard</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="Onboarding.php" class="nav-link <?php echo ($currentScript == 'Onboarding.php') ? 'active' : ''; ?>">
+                    <i class="bi bi-card-checklist"></i>
+                    <span>Profile Onboarding</span>
                 </a>
             </li>
 

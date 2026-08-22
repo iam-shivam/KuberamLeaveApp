@@ -2,7 +2,7 @@
 include_once("../model/EmployeeModel.php"); 
 include_once("includes/security.php");
 
-checkRoles([1, 2]);
+checkPermission('employee.view');
 
 $pageTitle = "Kuberam Infotech | Employee Directory";
 $pageHeaderTitle = "Employee Directory & Management";
@@ -58,9 +58,11 @@ function filterEmployeeTable() {
                         <button type="button" onclick="exportTableToCSV('employee-table', 'kuberam_employees_directory.csv')" class="btn btn-outline-secondary btn-sm font-heading d-inline-flex align-items-center gap-1">
                             <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
                         </button>
-                        <a href="AddEmployee.php" class="btn btn-primary-kuberam btn-sm d-inline-flex align-items-center gap-1 font-heading">
-                            <i class="bi bi-person-plus-fill"></i> Add Employee
-                        </a>
+                        <?php if (hasPermission('employee.create')): ?>
+                            <a href="AddEmployee.php" class="btn btn-primary-kuberam btn-sm d-inline-flex align-items-center gap-1 font-heading">
+                                <i class="bi bi-person-plus-fill"></i> Add Employee
+                            </a>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -100,7 +102,7 @@ function filterEmployeeTable() {
                                         <th>Full Name</th>
                                         <th>Department</th>
                                         <th>Designation</th>
-                                        <th>Status & Role</th>
+                                        <th>Status & Onboarding</th>
                                         <th class="text-end">Actions</th>
                                     </tr>
                                 </thead>
@@ -129,7 +131,13 @@ function filterEmployeeTable() {
                                                 <?php if ($empResult['eEmployeeVerification'] == 1): ?>
                                                     <span class="badge-status approved">Active</span>
                                                 <?php else: ?>
-                                                    <span class="badge-status pending">Pending Verification</span>
+                                                    <span class="badge-status pending">Pending</span>
+                                                <?php endif; ?>
+
+                                                <?php if (isset($empResult['onboarding_status']) && $empResult['onboarding_status'] === 'COMPLETED'): ?>
+                                                    <span class="badge bg-success-subtle text-success rounded-pill ms-1">Onboarded</span>
+                                                <?php else: ?>
+                                                    <span class="badge bg-warning-subtle text-dark rounded-pill ms-1">Incomplete</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td class="text-end">

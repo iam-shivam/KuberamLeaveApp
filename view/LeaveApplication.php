@@ -154,9 +154,15 @@ if ($isSuperAdmin) {
                         <p class="mb-0 text-white-50"><?php echo $headerSubtitle; ?></p>
                     </div>
                     <div>
-                        <button type="button" class="btn btn-light btn-lg text-primary fw-bold rounded-3 shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#seekLeaveModal">
-                            <i class="bi bi-plus-circle-fill me-2"></i>+ Leave Application
-                        </button>
+                        <?php if (!$isAdmin): ?>
+                            <button type="button" class="btn btn-light btn-lg text-primary fw-bold rounded-3 shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#seekLeaveModal">
+                                <i class="bi bi-plus-circle-fill me-2"></i>+ Leave Application
+                            </button>
+                        <?php else: ?>
+                            <a href="Applications.php" class="btn btn-light btn-lg text-primary fw-bold rounded-3 shadow-sm px-4">
+                                <i class="bi bi-file-earmark-check-fill me-2"></i>Pending Approvals Queue
+                            </a>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -365,8 +371,13 @@ if ($isSuperAdmin) {
             <div class="card border-0 rounded-4 shadow-sm" id="my-requests">
                 <div class="card-header bg-transparent border-0 p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                     <div>
-                        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-clock-history me-2 text-primary"></i>My Leave Requests</h5>
-                        <small class="text-muted">Personal leave applications and status history</small>
+                        <?php if ($isAdmin): ?>
+                            <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-shield-check me-2 text-primary"></i>System Leave Applications Log</h5>
+                            <small class="text-muted">Organization-wide employee leave requests and decision audit</small>
+                        <?php else: ?>
+                            <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-clock-history me-2 text-primary"></i>My Leave Requests</h5>
+                            <small class="text-muted">Personal leave applications and status history</small>
+                        <?php endif; ?>
                     </div>
                     <!-- Status Filter Tabs -->
                     <div class="btn-group rounded-pill p-1 bg-light border">
@@ -491,9 +502,8 @@ if ($isSuperAdmin) {
                         </table>
                     </div>
                 </div>
-            </div>
-
-            <!-- Simplified Seek Leave Modal (Universal Access) -->
+            </div>            <!-- Simplified Seek Leave Modal (Employees Only) -->
+            <?php if (!$isAdmin): ?>
             <div class="modal fade" id="seekLeaveModal" tabindex="-1">
                 <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content rounded-4 border-0 shadow">
@@ -516,71 +526,72 @@ if ($isSuperAdmin) {
                                         <label class="form-label fw-semibold text-dark">Leave Type <span class="text-danger">*</span></label>
                                         <?php if (empty($allocatedLeaveTypes)): ?>
                                             <div class="alert alert-warning border-0 p-3 rounded-3 mb-0">
-                                                <i class="bi bi-exclamation-triangle-fill me-1"></i> No leave allocation is currently available.
-                                                <?php if ($isSuperAdmin): ?>
-                                                    <div class="mt-2">
-                                                        <a href="ManageCredits.php" class="btn btn-sm btn-primary rounded-pill"><i class="bi bi-plus-circle me-1"></i>+ Allocate Leave</a>
-                                                    </div>
-                                                <?php else: ?>
-                                                    <span class="d-block mt-1 text-muted small">Please contact HR/Admin to assign leave allocations.</span>
-                                                <?php endif; ?>
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i> No leave allocation is currently available. Please contact HR/Admin.
                                             </div>
                                         <?php else: ?>
-                                            <select name="livEmplivType" id="seek_leave_type" class="form-select form-select-lg" onchange="toggleDocumentField()" required>
-                                                <option value="">Select Leave Type ▼</option>
+                                            <select class="form-select form-select-lg" name="livEmplivType" id="seek_leave_type" required onchange="toggleDocumentField()">
+                                                <option value="" disabled selected>-- Select Leave Type --</option>
                                                 <?php foreach ($allocatedLeaveTypes as $lt): ?>
                                                     <?php 
-                                                    $tId = intval($lt['id']);
-                                                    $sum = $leaveSummaries[$tId]['summary'] ?? ['available_balance' => 0];
-                                                    $reqDoc = !empty($lt['requires_document']) ? 1 : 0;
-                                                    $availStr = formatLeaveDays($sum['available_balance']);
+                                                        $reqDoc = intval($lt['requires_document'] ?? 0);
+                                                        $code = htmlspecialchars($lt['leave_code']);
+                                                        $name = htmlspecialchars($lt['leave_name']);
+                                                        $bal = $leaveSummaries[$lt['id']]['summary']['available_balance'] ?? 0;
+                                                        $fmtBal = function_exists('formatLeaveDays') ? formatLeaveDays($bal) : $bal;
                                                     ?>
-                                                    <option value="<?php echo $tId; ?>" data-reqdoc="<?php echo $reqDoc; ?>">
-                                                        <?php echo htmlspecialchars($lt['leave_name']) . ' (' . htmlspecialchars($lt['leave_code']) . ') — Available: ' . $availStr . ' days'; ?>
+                                                    <option value="<?php echo $lt['id']; ?>" data-reqdoc="<?php echo $reqDoc; ?>">
+                                                        <?php echo "$name ($code) — Available: $fmtBal"; ?>
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>
                                         <?php endif; ?>
                                     </div>
 
-                                    <!-- 3. From Date -->
+                                    <!-- 3. From & To Date Selection -->
                                     <div class="col-6">
                                         <label class="form-label fw-semibold text-dark">From Date <span class="text-danger">*</span></label>
-                                        <input type="date" name="livEmplivFrom" class="form-control" required>
+                                        <input type="date" class="form-control" name="livEmplivFrom" required min="<?php echo date('Y-m-d'); ?>">
                                     </div>
-
-                                    <!-- 4. To Date -->
                                     <div class="col-6">
                                         <label class="form-label fw-semibold text-dark">To Date <span class="text-danger">*</span></label>
-                                        <input type="date" name="livEmplivTo" class="form-control" required>
+                                        <input type="date" class="form-control" name="livEmplivTo" required min="<?php echo date('Y-m-d'); ?>">
                                     </div>
 
-                                    <!-- 5. Reason -->
+                                    <!-- 4. Reason for Leave -->
                                     <div class="col-12">
-                                        <label class="form-label fw-semibold text-dark">Reason <span class="text-danger">*</span></label>
-                                        <textarea name="livReason" rows="3" class="form-control" placeholder="Tell us why you need leave..." required></textarea>
+                                        <label class="form-label fw-semibold text-dark">Reason for Leave <span class="text-danger">*</span></label>
+                                        <textarea class="form-control" name="livReason" rows="3" placeholder="Briefly describe the reason for taking leave..." required></textarea>
                                     </div>
 
-                                    <!-- 6. Supporting Document (Shown ONLY when required) -->
+                                    <!-- 5. Supporting Document Upload -->
                                     <div class="col-12" id="document_upload_container" style="display: none;">
-                                        <div class="p-3 bg-warning-subtle rounded-3 border border-warning">
-                                            <label class="form-label fw-bold text-dark"><i class="bi bi-paperclip me-1"></i>Supporting Document <span class="text-danger">*</span></label>
-                                            <input type="file" name="leave_document" id="leave_document_input" class="form-control">
-                                            <small class="text-muted d-block mt-1">Accepted formats: JPG, PNG, PDF (Max file size: 5 MB)</small>
-                                        </div>
+                                        <label class="form-label fw-semibold text-dark">Supporting Document <span class="text-danger">*</span></label>
+                                        <input type="file" class="form-control" name="leave_document" id="leave_document_input" accept=".pdf,.jpg,.jpeg,.png">
+                                        <small class="text-muted">Required for this leave category (Max 5MB: PDF, JPG, PNG).</small>
+                                    </div>
+
+                                    <!-- 6. Emergency Contact Details -->
+                                    <div class="col-6">
+                                        <label class="form-label fw-semibold text-muted small">Alternate Mobile</label>
+                                        <input type="text" class="form-control" name="livAltEmpCode" placeholder="Contact number while on leave">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label fw-semibold text-muted small">Contact Address</label>
+                                        <input type="text" class="form-control" name="livAddress" placeholder="Address during leave">
                                     </div>
                                 </div>
                             </div>
                             <div class="modal-footer border-0 pt-0">
                                 <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Cancel</button>
-                                <?php if (!empty($applicableLeaveTypes)): ?>
-                                    <button type="submit" name="btnSubmit" class="btn btn-primary rounded-3 px-4 fw-bold">Submit Leave Request</button>
+                                <?php if (!empty($allocatedLeaveTypes)): ?>
+                                    <button type="submit" name="btnSubmit" class="btn btn-primary rounded-3 px-4 fw-bold">Submit Application</button>
                                 <?php endif; ?>
                             </div>
                         </form>
                     </div>
                 </div>
             </div>
+            <?php endif; ?>
 
         </main>
     </div>

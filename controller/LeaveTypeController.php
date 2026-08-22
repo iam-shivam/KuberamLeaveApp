@@ -10,8 +10,15 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once(__DIR__ . "/../view/includes/security.php");
 require_once(__DIR__ . "/../model/LeaveTypeModel.php");
 
-// Server-side authorization check
-checkPermission('leave.type.manage');
+// Server-side authorization check (Super Admin Only)
+$empType = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
+$roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : $empType;
+$isSuperAdmin = ($roleId === 1 || $empType === 1);
+
+if (!$isSuperAdmin) {
+    http_response_code(403);
+    die("Access Denied: Only Super Admin can configure leave types and applicability rules.");
+}
 
 $action = $_REQUEST['action'] ?? '';
 $objType = new LeaveTypeModel();

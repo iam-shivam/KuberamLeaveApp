@@ -16,6 +16,14 @@ verifyCsrfToken();
 // 1. Initial Review Step (btnSubmit)
 if (isset($_POST['btnSubmit']))
 {
+    $empType = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
+    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : $empType;
+    if ($empType == 1 || $empType == 2 || $roleId == 1 || $roleId == 2) {
+        $_SESSION['appError'] = "Super Admins and Admins do not apply for leave. Leave application is for employees only.";
+        header("Location: ../view/LeaveApplication.php");
+        exit();
+    }
+
     $empCode = $_SESSION['officeUserCode']; // Secure IDOR: Force user code from session
     $livAltEmpCode = isset($_POST["livAltEmpCode"]) ? trim($_POST["livAltEmpCode"]) : '';
     $livEmplivType = isset($_POST["livEmplivType"]) ? intval($_POST["livEmplivType"]) : 0;

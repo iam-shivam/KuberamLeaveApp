@@ -46,13 +46,6 @@ if (class_exists('LeaveApplication')) {
                 </a>
             </li>
 
-            <li class="nav-item">
-                <a href="LeaveApplication.php#my-requests" class="nav-link">
-                    <i class="bi bi-clock-history"></i>
-                    <span>My Leave Requests</span>
-                </a>
-            </li>
-
             <?php if (hasPermission('leave.approve') || $isSuperAdmin): ?>
                 <li class="nav-item">
                     <a href="Applications.php" class="nav-link <?php echo ($currentScript == 'Applications.php') ? 'active' : ''; ?>">
@@ -75,7 +68,7 @@ if (class_exists('LeaveApplication')) {
                 </li>
             <?php endif; ?>
 
-            <?php if (hasPermission('leave.type.manage') || $isSuperAdmin): ?>
+            <?php if ($isSuperAdmin): ?>
                 <li class="nav-item">
                     <a href="ManageLeaveTypes.php" class="nav-link <?php echo ($currentScript == 'ManageLeaveTypes.php') ? 'active' : ''; ?>">
                         <i class="bi bi-gear-wide-connected"></i>

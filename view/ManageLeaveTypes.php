@@ -8,7 +8,19 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once("includes/security.php");
-checkPermission('leave.type.manage');
+
+$empType = isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3;
+$roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : $empType;
+$isSuperAdmin = ($roleId === 1 || $empType === 1);
+
+if (!$isSuperAdmin) {
+    http_response_code(403);
+    die("<div style='font-family: sans-serif; padding: 40px; text-align: center; color: #dc2626; background: #fef2f2; border-radius: 12px; margin: 40px auto; max-width: 600px; border: 1px solid #fca5a5;'>
+            <h2 style='margin-bottom: 10px;'>403 - Access Denied</h2>
+            <p>Only Super Admin can manage organization leave definitions, active categories, and applicability rules.</p>
+            <a href='LeaveApplication.php' style='display: inline-block; margin-top: 15px; background: #2563eb; color: #fff; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;'>Return to Dashboard</a>
+         </div>");
+}
 
 require_once("../model/LeaveTypeModel.php");
 require_once("../model/DepartmentModel.php");

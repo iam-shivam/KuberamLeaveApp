@@ -1,4 +1,8 @@
 <?php 
+/**
+ * Kuberam Infotech - Employee Directory View
+ */
+
 include_once("../model/EmployeeModel.php"); 
 include_once("includes/security.php");
 
@@ -44,36 +48,36 @@ function filterEmployeeTable() {
     <div id="app-main">
         <?php include("includes/topbar.php"); ?>
 
-        <main id="app-content">
-            <div class="card-modern mb-4">
-                <div class="card-header-modern flex-wrap gap-3">
+        <main id="app-content" class="p-4">
+            <!-- Header Card -->
+            <div class="card border-0 rounded-4 shadow-sm mb-4 bg-primary text-white overflow-hidden">
+                <div class="card-body p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                     <div>
-                        <h5 class="m-0 font-heading fw-bold">
-                            <i class="bi bi-people-fill text-primary me-2"></i>Company Employees Directory
-                        </h5>
-                        <small class="text-muted">Manage employee verification statuses, roles, and department allocations</small>
+                        <h4 class="mb-1 fw-bold text-white"><i class="bi bi-people-fill me-2"></i>Company Employee Directory</h4>
+                        <p class="mb-0 text-white-50">Manage employee accounts, department allocations, and view employee profiles.</p>
                     </div>
-
                     <div class="d-flex align-items-center gap-2">
-                        <button type="button" onclick="exportTableToCSV('employee-table', 'kuberam_employees_directory.csv')" class="btn btn-outline-secondary btn-sm font-heading d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+                        <button type="button" onclick="exportTableToCSV('employee-table', 'kuberam_employees_directory.csv')" class="btn btn-light text-primary fw-bold rounded-3 shadow-sm">
+                            <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
                         </button>
                         <?php if (hasPermission('employee.create')): ?>
-                            <a href="AddEmployee.php" class="btn btn-primary-kuberam btn-sm d-inline-flex align-items-center gap-1 font-heading">
-                                <i class="bi bi-person-plus-fill"></i> Add Employee
+                            <a href="AddEmployee.php" class="btn btn-light text-primary fw-bold rounded-3 shadow-sm">
+                                <i class="bi bi-person-plus-fill me-1"></i> Add Employee
                             </a>
                         <?php endif; ?>
                     </div>
                 </div>
+            </div>
 
-                <div class="card-body-modern">
+            <!-- Filter & Directory Table Card -->
+            <div class="card border-0 rounded-4 shadow-sm">
+                <div class="card-body p-4 border-bottom bg-light">
                     <form role="form" action="../controller/AddEmployeeController.php" method="post">
                         <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
-
-                        <div class="row g-3 mb-3">
+                        <div class="row g-3 align-items-end">
                             <div class="col-12 col-md-5 col-lg-4">
                                 <label for="empDptName" class="form-label text-muted small fw-semibold">Filter by Department</label>
-                                <select class="form-select" name="cat" id="empDptName" onchange="filterEmployeeTable()">
+                                <select class="form-select form-select-lg" name="cat" id="empDptName" onchange="filterEmployeeTable()">
                                     <option value="">All Departments</option>
                                     <?php
                                     while ($row = mysqli_fetch_array($dptResult)) {
@@ -85,85 +89,87 @@ function filterEmployeeTable() {
 
                             <div class="col-12 col-md-7 col-lg-5 ms-auto">
                                 <label for="empSearch" class="form-label text-muted small fw-semibold">Search Employee</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-body-tertiary border-end-0 text-muted">
+                                <div class="input-group input-group-lg">
+                                    <span class="input-group-text bg-white border-end-0 text-muted">
                                         <i class="bi bi-search"></i>
                                     </span>
                                     <input type="text" class="form-control border-start-0" id="empSearch" placeholder="Search by name, code, or designation..." oninput="filterEmployeeTable()">
                                 </div>
                             </div>
                         </div>
-
-                        <div class="table-responsive-modern">
-                            <table class="table-modern" id="employee-table">
-                                <thead>
-                                    <tr>
-                                        <th>Employee Code</th>
-                                        <th>Full Name</th>
-                                        <th>Department</th>
-                                        <th>Designation</th>
-                                        <th>Status & Onboarding</th>
-                                        <th class="text-end">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php
-                                    $rowCount = 0;
-                                    while ($singleResult && ($empResult = mysqli_fetch_array($singleResult))) {
-                                        $rowCount++;
-                                    ?>
-                                        <tr data-dept-id="<?php echo htmlspecialchars($empResult['eDptId'] ?? ''); ?>">
-                                            <td>
-                                                <a href="UsersLeaveDetails.php?cat=<?php echo htmlspecialchars($empResult['eEmployeeCodeNumber']); ?>" class="fw-bold text-decoration-none text-primary">
-                                                    <i class="bi bi-person-vcard me-1"></i><?php echo htmlspecialchars($empResult['eEmployeeCodeNumber']); ?>
-                                                </a>
-                                            </td>
-                                            <td class="fw-semibold">
-                                                <?php echo htmlspecialchars($empResult['eFirstName']." ".$empResult['eLastName']); ?>
-                                            </td>
-                                            <td>
-                                                <span class="badge bg-secondary-subtle text-body rounded-pill"><?php echo htmlspecialchars($empResult['dptName']); ?></span>
-                                            </td>
-                                            <td class="text-muted">
-                                                <?php echo htmlspecialchars($empResult['desiDesignationName']); ?>
-                                            </td>
-                                            <td>
-                                                <?php if ($empResult['eEmployeeVerification'] == 1): ?>
-                                                    <span class="badge-status approved">Active</span>
-                                                <?php else: ?>
-                                                    <span class="badge-status pending">Pending</span>
-                                                <?php endif; ?>
-
-                                                <?php if (isset($empResult['onboarding_status']) && $empResult['onboarding_status'] === 'COMPLETED'): ?>
-                                                    <span class="badge bg-success-subtle text-success rounded-pill ms-1">Onboarded</span>
-                                                <?php else: ?>
-                                                    <span class="badge bg-warning-subtle text-dark rounded-pill ms-1">Incomplete</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td class="text-end">
-                                                <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#employeeModal_<?php echo $empResult['eId']; ?>">
-                                                    <i class="bi bi-eye me-1"></i> View
-                                                </button>
-                                            </td>
-                                        </tr>
-                                        <?php include("includes/employee-details-modal.php"); ?>
-                                    <?php } ?>
-
-                                    <?php if ($rowCount == 0): ?>
-                                        <tr>
-                                            <td colspan="6" class="p-0">
-                                                <div class="empty-state">
-                                                    <i class="bi bi-people empty-state-icon"></i>
-                                                    <div class="empty-state-title">No Employees Found</div>
-                                                    <div class="empty-state-desc">There are no employee records matching the selected department filter.</div>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    <?php endif; ?>
-                                </tbody>
-                            </table>
-                        </div>
                     </form>
+                </div>
+
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" id="employee-table">
+                            <thead class="bg-light text-muted uppercase small">
+                                <tr>
+                                    <th class="ps-4">Employee Code</th>
+                                    <th>Full Name</th>
+                                    <th>Department</th>
+                                    <th>Designation</th>
+                                    <th>Status & Onboarding</th>
+                                    <th class="pe-4 text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php
+                                $rowCount = 0;
+                                while ($singleResult && ($empResult = mysqli_fetch_array($singleResult))) {
+                                    $rowCount++;
+                                ?>
+                                    <tr data-dept-id="<?php echo htmlspecialchars($empResult['eDptId'] ?? ''); ?>">
+                                        <td class="ps-4">
+                                            <a href="UsersLeaveDetails.php?cat=<?php echo htmlspecialchars($empResult['eEmployeeCodeNumber']); ?>" class="fw-bold text-decoration-none text-primary">
+                                                <i class="bi bi-person-vcard me-1"></i><?php echo htmlspecialchars($empResult['eEmployeeCodeNumber']); ?>
+                                            </a>
+                                        </td>
+                                        <td class="fw-semibold">
+                                            <?php echo htmlspecialchars($empResult['eFirstName']." ".$empResult['eLastName']); ?>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-secondary-subtle text-body rounded-pill"><?php echo htmlspecialchars($empResult['dptName']); ?></span>
+                                        </td>
+                                        <td class="text-muted">
+                                            <?php echo htmlspecialchars($empResult['desiDesignationName']); ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($empResult['eEmployeeVerification'] == 1): ?>
+                                                <span class="badge bg-success rounded-pill px-3 py-1">Active</span>
+                                            <?php else: ?>
+                                                <span class="badge bg-warning text-dark rounded-pill px-3 py-1">Pending</span>
+                                            <?php endif; ?>
+
+                                            <?php if (isset($empResult['onboarding_status']) && $empResult['onboarding_status'] === 'COMPLETED'): ?>
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 ms-1">Onboarded</span>
+                                            <?php else: ?>
+                                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-2 py-1 ms-1">Incomplete Profile</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="pe-4 text-end">
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#employeeModal_<?php echo $empResult['eId']; ?>">
+                                                <i class="bi bi-eye me-1"></i> View
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    <?php include("includes/employee-details-modal.php"); ?>
+                                <?php } ?>
+
+                                <?php if ($rowCount == 0): ?>
+                                    <tr>
+                                        <td colspan="6" class="p-0">
+                                            <div class="text-center py-5 text-muted">
+                                                <i class="bi bi-people fs-1 text-muted d-block mb-2"></i>
+                                                <div class="fw-bold fs-5 text-dark">No Employees Found</div>
+                                                <div class="small">There are no employee records matching the selected department filter.</div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </main>

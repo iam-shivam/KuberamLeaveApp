@@ -46,7 +46,6 @@ if (isset($_POST['btnSubmit']))
 
     if ($netDays <= 0) {
         $errorMessage = "The selected date range contains no chargeable working days. Please select a working day.";
-        
         if ($livEmplivFrom === $livEmplivTo) {
             $reason = $objHoliday->getHolidayReason($livEmplivFrom);
             if ($reason === 'HOLIDAY_SATURDAY') {
@@ -55,16 +54,68 @@ if (isset($_POST['btnSubmit']))
                 $errorMessage = "The selected date is an office holiday and cannot be used for leave.";
             }
         }
-        
         $_SESSION['appError'] = $errorMessage;
         header("Location: ../view/LeaveApplication.php");
         exit();
     }
 
+    // Check Leave Type Document Requirement
+    $objType = new LeaveTypeModel();
+    $ltInfo = $objType->getLeaveTypeById($livEmplivType);
+    $docPath = null;
+
+    if ($ltInfo && !empty($ltInfo['requires_document'])) {
+        if (!isset($_FILES['leave_document']) || $_FILES['leave_document']['error'] !== UPLOAD_ERR_OK) {
+            $_SESSION['appError'] = "A supporting document is required for " . htmlspecialchars($ltInfo['leave_name']) . ". Please attach a valid file.";
+            header("Location: ../view/LeaveApplication.php");
+            exit();
+        }
+
+        $file = $_FILES['leave_document'];
+        if ($file['size'] > 5 * 1024 * 1024) {
+            $_SESSION['appError'] = "Uploaded document exceeds maximum allowed size of 5 MB.";
+            header("Location: ../view/LeaveApplication.php");
+            exit();
+        }
+
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        $allowedExts = ['jpg', 'jpeg', 'png', 'pdf'];
+        if (!in_array($ext, $allowedExts)) {
+            $_SESSION['appError'] = "Invalid file type. Only JPG, PNG, and PDF documents are accepted.";
+            header("Location: ../view/LeaveApplication.php");
+            exit();
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = finfo_file($finfo, $file['tmp_name']);
+        finfo_close($finfo);
+        $allowedMimes = ['image/jpeg', 'image/png', 'application/pdf'];
+        if (!in_array($mime, $allowedMimes)) {
+            $_SESSION['appError'] = "Security check failed: File content does not match allowed document types.";
+            header("Location: ../view/LeaveApplication.php");
+            exit();
+        }
+
+        $targetDir = __DIR__ . "/../uploads/leave_documents/";
+        if (!file_exists($targetDir)) {
+            mkdir($targetDir, 0755, true);
+        }
+
+        $randomName = "leave_doc_" . bin2hex(random_bytes(16)) . "." . $ext;
+        $targetFile = $targetDir . $randomName;
+        if (move_uploaded_file($file['tmp_name'], $targetFile)) {
+            $docPath = "uploads/leave_documents/" . $randomName;
+        } else {
+            $_SESSION['appError'] = "Failed to store uploaded document.";
+            header("Location: ../view/LeaveApplication.php");
+            exit();
+        }
+    }
+
     // Available Balance Validation
     $summary = $objCredit->getBalanceSummary($empCode, $livEmplivType);
     if ($netDays > $summary['available_balance']) {
-        $leaveName = ($livEmplivType == 1) ? 'Sick Leave' : 'Annual Leave';
+        $leaveName = $ltInfo ? $ltInfo['leave_name'] : 'Leave';
         $_SESSION['appError'] = "Insufficient available balance! You requested $netDays days of $leaveName, but only have " . number_format($summary['available_balance'], 1) . " days available (Reserved: " . number_format($summary['reserved_balance'], 1) . " days).";
         header("Location: ../view/LeaveApplication.php");
         exit();
@@ -77,6 +128,7 @@ if (isset($_POST['btnSubmit']))
     $_SESSION['livEmplivFrom'] = $livEmplivFrom;
     $_SESSION['livEmplivTo'] = $livEmplivTo;
     $_SESSION['livAddress'] = $livAddress;
+    $_SESSION['livDocumentPath'] = $docPath;
     $_SESSION['LeaveDays'] = $netDays;
     $_SESSION['checkLeave'] = 1;
 
@@ -95,6 +147,7 @@ if (isset($_POST['btnFinalSubmit']))
     $livEmpTo = isset($_POST["livEmpTo"]) ? trim($_POST["livEmpTo"]) : '';
     $livEmpReason = isset($_POST["livEmpReason"]) ? trim($_POST["livEmpReason"]) : '';
     $livAltEmpCode = isset($_POST["livAltEmployeeCode"]) ? trim($_POST["livAltEmployeeCode"]) : '';
+    $livDocPath = isset($_SESSION['livDocumentPath']) ? $_SESSION['livDocumentPath'] : null;
 
     // Re-verify overlapping dates & net days
     $objCredit = new LeaveCreditModel();
@@ -124,7 +177,7 @@ if (isset($_POST['btnFinalSubmit']))
     $objLeaveApplication->applyForLeave(
         $livEmpCode, $livDate, $livLeaveId, $livEmpAddress, $livEmpFrom, $livEmpTo,
         $livTotalLeaveDays, $livTotalLeaveDaysRemain, $livEmpReason, $livAltEmpCode,
-        $livIsApproved, $livIsRecomanded
+        $livIsApproved, $livIsRecomanded, $livDocPath
     );
 
     if ($objLeaveApplication->CreatedOrNot) {
@@ -148,6 +201,7 @@ if (isset($_POST['btnFinalSubmit']))
 
         unset($_SESSION['checkLeave']);
         unset($_SESSION['livApplicationId']);
+        unset($_SESSION['livDocumentPath']);
         $_SESSION['appSuccess'] = "Your leave application for $livTotalLeaveDays day(s) of $leaveName ($livEmpFrom to $livEmpTo) has been submitted successfully and is pending review.";
         header("Location: ../view/LeaveApplication.php");
         exit();
@@ -288,19 +342,37 @@ if (isset($_POST['btnApplicationDetailsBeforeApprove']))
     exit();
 }
 
-// 7. Employee Withdraw Pending Leave (btnWithdrawLeave)
-if (isset($_POST['btnWithdrawLeave']))
+// 8. Transaction-Safe Leave Cancellation (btnCancelLeave)
+if (isset($_POST['btnCancelLeave']))
 {
-    $leaveId   = intval($_POST['btnWithdrawLeave']);
-    $empCode   = $_SESSION['officeUserCode']; // IDOR guard: always use session code
+    verifyCsrfToken();
+    $leaveId = intval($_POST['btnCancelLeave']);
+    $userCode = $_SESSION['officeUserCode'];
+    $reason = trim($_POST['cancel_reason'] ?? 'User Cancelled');
 
     $objLeaveApplication = new LeaveApplication();
-    $objLeaveApplication->withdrawLeave($leaveId, $empCode);
+    $appDetailsRaw = $objLeaveApplication->empLastApplicationInfo($leaveId);
 
-    if ($objLeaveApplication->CreatedOrNot) {
-        $_SESSION['appSuccess'] = "Your leave application has been withdrawn successfully.";
+    if (!$appDetailsRaw || !($appRow = mysqli_fetch_array($appDetailsRaw))) {
+        $_SESSION['appError'] = "Leave application not found.";
+        header("Location: ../view/LeaveApplication.php");
+        exit();
+    }
+
+    $applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
+
+    // Ownership or Permission Guard (Rule #4 IDOR Check)
+    if ($applicantCode !== $userCode && !hasPermission('leave.approve') && !isSuperAdmin()) {
+        http_response_code(403);
+        die("Forbidden: You are not authorized to cancel this leave application.");
+    }
+
+    $result = $objLeaveApplication->cancelLeaveApplication($leaveId, $userCode, $reason);
+
+    if ($result['success']) {
+        $_SESSION['appSuccess'] = $result['message'];
     } else {
-        $_SESSION['appError'] = "Unable to withdraw this application. It may have already been recommended or approved, or it does not belong to your account.";
+        $_SESSION['appError'] = $result['message'];
     }
 
     header("Location: ../view/LeaveApplication.php");

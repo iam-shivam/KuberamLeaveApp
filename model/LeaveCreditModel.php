@@ -285,6 +285,45 @@ class LeaveCreditModel extends DbOperation
     }
 
     /**
+     * Restore credits strictly upon cancellation of an APPROVED leave application
+     */
+    public function restoreOnCancellation($empCode, $leaveTypeId, $days, $applicationId, $cancelledBy)
+    {
+        $conn = $this->getConnection();
+
+        $safeEmp = mysqli_real_escape_string($conn, $empCode);
+        $typeId = intval($leaveTypeId);
+        $restoreDays = floatval($days);
+        $appId = intval($applicationId);
+        $safeCanceller = mysqli_real_escape_string($conn, $cancelledBy);
+
+        $summary = $this->getBalanceSummary($empCode, $typeId);
+        $oldUsed = $summary['used_days'];
+        $newUsed = max(0.00, $oldUsed - $restoreDays);
+        $newCurrent = $summary['total_credited'] - $newUsed;
+
+        $upSql = "UPDATE `leave_credits` 
+                  SET `used_days` = $newUsed, `current_balance` = $newCurrent 
+                  WHERE `employee_code` = '$safeEmp' AND `leave_type_id` = $typeId";
+        $res = mysqli_query($conn, $upSql);
+
+        if ($res) {
+            // Log in immutable ledger
+            $ledgerSql = "INSERT INTO `leave_ledger` (`employee_code`, `leave_type_id`, `transaction_type`, `days`, `balance_after`, `reason`, `created_by`, `created_at`) 
+                          VALUES ('$safeEmp', $typeId, 'CREDIT', $restoreDays, $newCurrent, 'Approved Application Ref #$appId Cancelled & Balance Restored', '$safeCanceller', NOW())";
+            mysqli_query($conn, $ledgerSql);
+
+            // Log in audit log
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+            $auditSql = "INSERT INTO `leave_balance_audit` (`action`, `created_by`, `target_employee`, `leave_type_id`, `previous_value`, `new_value`, `details`, `ip_address`)
+                         VALUES ('LEAVE_CANCELLED_RESTORE', '$safeCanceller', '$safeEmp', $typeId, {$summary['current_balance']}, $newCurrent, 'Approved Application Ref #$appId cancelled & $restoreDays days restored', '$ip')";
+            mysqli_query($conn, $auditSql);
+        }
+
+        return $res;
+    }
+
+    /**
      * Query immutable ledger transaction records with filters
      */
     public function getFilteredLedgerReports($empCode = null, $leaveTypeId = null, $fromDate = null, $toDate = null)

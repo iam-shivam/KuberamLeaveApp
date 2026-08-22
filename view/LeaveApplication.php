@@ -45,9 +45,17 @@ $assetPath = "../assets/";
 include("includes/header.php");
 
 $objLeaveApp = new LeaveApplication();
-$userHistoryRes = $objLeaveApp->getAllleaveHistory($userCode);
+$statusFilter = trim($_GET['status'] ?? 'ALL');
+$userHistoryRes = $objLeaveApp->getFilteredUserApplications($userCode, $statusFilter);
+
 $objEmp = new Employee();
 $allEmployeesRes = $objEmp->getAllEmp();
+$allEmployees = [];
+if ($allEmployeesRes) {
+    while ($empR = mysqli_fetch_array($allEmployeesRes)) {
+        $allEmployees[] = $empR;
+    }
+}
 
 $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : $empType;
 $isSuperAdmin = ($roleId === 1 || $empType === 1);
@@ -75,6 +83,30 @@ if ($isAdmin) {
         if ($res4 && $r = mysqli_fetch_assoc($res4)) $totalAdminsCount = intval($r['cnt']);
     } catch (Exception $e) {}
 }
+
+// User Personal KPI Metrics
+$totalUserPending = 0;
+$totalUserApproved = 0;
+$totalUserRejected = 0;
+$totalUserCancelled = 0;
+$userHistoryList = [];
+
+if ($userHistoryRes) {
+    while ($row = mysqli_fetch_assoc($userHistoryRes)) {
+        $st = intval($row['lIsApproved']);
+        $rec = intval($row['lIsRecomanded']);
+        if ($st === 1) {
+            $totalUserApproved++;
+        } elseif ($st === -1 || $rec === -1) {
+            $totalUserRejected++;
+        } elseif ($st === -2) {
+            $totalUserCancelled++;
+        } else {
+            $totalUserPending++;
+        }
+        $userHistoryList[] = $row;
+    }
+}
 ?>
 
 <div id="app-wrapper">
@@ -83,36 +115,41 @@ if ($isAdmin) {
     <div id="app-main">
         <?php include("includes/topbar.php"); ?>
 
-        <main id="app-content">
-            <!-- App Alerts / Errors (Inline) -->
+        <main id="app-content" class="p-4">
+            <!-- App Alerts / Errors -->
             <?php if (isset($_SESSION['appSuccess'])): ?>
-                <div class="alert alert-success border-0 rounded-3 p-3 mb-4 d-flex align-items-center gap-2 shadow-sm">
+                <div class="alert alert-success alert-dismissible fade show border-0 rounded-3 p-3 mb-4 d-flex align-items-center gap-2 shadow-sm">
                     <i class="bi bi-check-circle-fill fs-5"></i>
                     <div><?php echo htmlspecialchars($_SESSION['appSuccess']); unset($_SESSION['appSuccess']); ?></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             <?php endif; ?>
 
-            <?php if (isset($_SESSION['onboarding_status']) && $_SESSION['onboarding_status'] === 'INCOMPLETE'): ?>
-                <div class="card-modern bg-warning-subtle border-warning mb-4 shadow-sm">
-                    <div class="card-body-modern d-flex align-items-center justify-content-between flex-wrap gap-3 p-3">
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="avatar-circle-sm bg-warning text-dark fs-5 fw-bold">
-                                <i class="bi bi-exclamation-triangle-fill"></i>
-                            </div>
-                            <div>
-                                <h6 class="fw-bold m-0 text-dark">Employee Onboarding Profile Incomplete</h6>
-                                <small class="text-muted">Please submit your Aadhaar Card and Bank Details to complete your official HR profile.</small>
-                            </div>
-                        </div>
-                        <a href="Onboarding.php" class="btn btn-warning py-2 px-3 fw-bold font-heading">
-                            <i class="bi bi-shield-check me-1"></i> Complete Profile Now
-                        </a>
+            <?php if (isset($_SESSION['appError'])): ?>
+                <div class="alert alert-danger alert-dismissible fade show border-0 rounded-3 p-3 mb-4 d-flex align-items-center gap-2 shadow-sm">
+                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                    <div><?php echo htmlspecialchars($_SESSION['appError']); unset($_SESSION['appError']); ?></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <?php endif; ?>
+
+            <!-- Portal Header & Seek Leave Button Card -->
+            <div class="card border-0 rounded-4 shadow-sm mb-4 bg-primary text-white overflow-hidden">
+                <div class="card-body p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                    <div>
+                        <h4 class="mb-1 fw-bold text-white"><i class="bi bi-calendar-range-fill me-2"></i>Kuberam Infotech HR Leave Portal</h4>
+                        <p class="mb-0 text-white-50">Universal leave application, dynamic balance tracking, and transaction-safe leave management.</p>
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-light btn-lg text-primary fw-bold rounded-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#seekLeaveModal">
+                            <i class="bi bi-plus-circle-fill me-2"></i>+ Seek Leave
+                        </button>
                     </div>
                 </div>
-            <?php endif; ?>
+            </div>
 
             <?php if ($isAdmin): ?>
-                <!-- Super Admin / Admin Executive KPI Cards Row -->
+                <!-- Executive Admin KPI Cards Row -->
                 <div class="row g-3 mb-4">
                     <div class="col-12 col-sm-6 col-xl-3">
                         <div class="stat-card">
@@ -165,7 +202,7 @@ if ($isAdmin) {
                 </div>
             <?php endif; ?>
 
-            <!-- Dynamic Personal Leave Balances Widgets Row -->
+            <!-- Personal Leave Quota Cards Row -->
             <div class="row g-3 mb-4">
                 <?php foreach ($leaveSummaries as $tId => $data): ?>
                     <?php 
@@ -208,230 +245,326 @@ if ($isAdmin) {
                 </div>
             </div>
 
-            <!-- Main Layout Row -->
-            <div class="row g-4 mb-4">
-                <!-- Left Column: Leave Application Form / Review -->
-                <div class="col-12 col-lg-5 col-xl-4">
-                    <div class="card-modern h-100 shadow-sm">
-                        <div class="card-header-modern">
-                            <h5 class="m-0 font-heading fw-bold fs-6">
-                                <i class="bi bi-file-earmark-plus-fill text-primary me-2"></i>Apply for Leave
-                            </h5>
-                        </div>
-                        <div class="card-body-modern">
-                            <?php if (isset($_SESSION['checkLeave']) && $_SESSION['checkLeave'] == 1):
-                                $altEmpCodeName = isset($_SESSION['livAltEmpCode']) ? $_SESSION['livAltEmpCode'] : '';
-                                $empLeaveFrom = isset($_SESSION['livEmplivFrom']) ? $_SESSION['livEmplivFrom'] : '';
-                                $empLeaveTo = isset($_SESSION['livEmplivTo']) ? $_SESSION['livEmplivTo'] : '';
-                                $empAddress = isset($_SESSION['livAddress']) ? $_SESSION['livAddress'] : '';
-                                $empLeaveReason = isset($_SESSION['livReason']) ? $_SESSION['livReason'] : '';
-                                $empLeaveDays = isset($_SESSION['LeaveDays']) ? $_SESSION['LeaveDays'] : '';
-                                $empLeaveType = isset($_SESSION['livEmplivType']) ? $_SESSION['livEmplivType'] : 1;
-                                $selectedLt = isset($leaveSummaries[$empLeaveType]) ? $leaveSummaries[$empLeaveType]['info']['leave_name'] : 'Leave';
-                                ?>
+            <!-- Review Step Box (If In Progress) -->
+            <?php if (isset($_SESSION['checkLeave']) && $_SESSION['checkLeave'] == 1):
+                $altEmpCodeName = $_SESSION['livAltEmpCode'] ?? '';
+                $empLeaveFrom = $_SESSION['livEmplivFrom'] ?? '';
+                $empLeaveTo = $_SESSION['livEmplivTo'] ?? '';
+                $empAddress = $_SESSION['livAddress'] ?? '';
+                $empLeaveReason = $_SESSION['livReason'] ?? '';
+                $empLeaveDays = $_SESSION['LeaveDays'] ?? '';
+                $empLeaveType = $_SESSION['livEmplivType'] ?? 1;
+                $selectedLt = isset($leaveSummaries[$empLeaveType]) ? $leaveSummaries[$empLeaveType]['info']['leave_name'] : 'Leave';
+                ?>
+                <div class="card border-0 rounded-4 shadow-sm mb-4 bg-warning-subtle border-warning">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold text-dark mb-3"><i class="bi bi-check2-square me-2 text-warning"></i>Confirm Your Leave Application</h5>
+                        <form role="form" action="../controller/LeaveApplicationController.php" method="post">
+                            <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
+                            <input type="hidden" name="livEmpCode" value="<?php echo htmlspecialchars($userCode); ?>">
+                            <input type="hidden" name="livType" value="<?php echo $empLeaveType; ?>">
+                            <input type="hidden" name="livEmpFrom" value="<?php echo htmlspecialchars($empLeaveFrom); ?>">
+                            <input type="hidden" name="livEmpTo" value="<?php echo htmlspecialchars($empLeaveTo); ?>">
+                            <input type="hidden" name="livEmpReason" value="<?php echo htmlspecialchars($empLeaveReason); ?>">
+                            <input type="hidden" name="livAltEmployeeCode" value="<?php echo htmlspecialchars($altEmpCodeName); ?>">
+                            <input type="hidden" name="livEmpAddress" value="<?php echo htmlspecialchars($empAddress); ?>">
 
-                                <!-- Final Review Step Form -->
-                                <form role="form" action="../controller/LeaveApplicationController.php" method="post">
-                                    <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
-                                    <div class="alert alert-warning border-0 small rounded-3 mb-3">
-                                        <i class="bi bi-info-circle-fill me-1"></i> Review details and net chargeable days before final submission.
-                                    </div>
-                                    <?php if (isset($_SESSION['appError'])): ?>
-                                        <div class="alert alert-danger border-0 small rounded-3 mb-3 d-flex align-items-center gap-2">
-                                            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                                            <div><?php echo htmlspecialchars($_SESSION['appError']); unset($_SESSION['appError']); ?></div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-3"><strong class="text-muted">Leave Type:</strong><br><span class="fw-bold text-primary"><?php echo htmlspecialchars($selectedLt); ?></span></div>
+                                <div class="col-md-3"><strong class="text-muted">Dates:</strong><br><span class="fw-semibold"><?php echo htmlspecialchars($empLeaveFrom); ?> to <?php echo htmlspecialchars($empLeaveTo); ?></span></div>
+                                <div class="col-md-3"><strong class="text-muted">Net Chargeable Days:</strong><br><span class="fw-bold text-success fs-5"><?php echo $empLeaveDays; ?> Days</span></div>
+                                <div class="col-md-3"><strong class="text-muted">Standby Colleague:</strong><br><span><?php echo htmlspecialchars($altEmpCodeName ?: 'None'); ?></span></div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="submit" name="btnFinalSubmit" class="btn btn-primary px-4 rounded-3 fw-bold"><i class="bi bi-send-fill me-1"></i>Confirm & Final Submit</button>
+                                <a href="LeaveApplication.php" class="btn btn-light rounded-3">Cancel</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <!-- My Leave Requests Directory Table -->
+            <div class="card border-0 rounded-4 shadow-sm" id="my-requests">
+                <div class="card-header bg-transparent border-0 p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                    <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-clock-history me-2 text-primary"></i>My Leave Requests</h5>
+                    <!-- Filter Tabs -->
+                    <div class="btn-group rounded-pill p-1 bg-light border">
+                        <a href="LeaveApplication.php?status=ALL#my-requests" class="btn btn-sm rounded-pill px-3 <?php echo ($statusFilter === 'ALL') ? 'btn-primary' : 'btn-light'; ?>">All</a>
+                        <a href="LeaveApplication.php?status=PENDING#my-requests" class="btn btn-sm rounded-pill px-3 <?php echo ($statusFilter === 'PENDING') ? 'btn-warning text-dark' : 'btn-light'; ?>">Pending (<?php echo $totalUserPending; ?>)</a>
+                        <a href="LeaveApplication.php?status=APPROVED#my-requests" class="btn btn-sm rounded-pill px-3 <?php echo ($statusFilter === 'APPROVED') ? 'btn-success' : 'btn-light'; ?>">Approved (<?php echo $totalUserApproved; ?>)</a>
+                        <a href="LeaveApplication.php?status=REJECTED#my-requests" class="btn btn-sm rounded-pill px-3 <?php echo ($statusFilter === 'REJECTED') ? 'btn-danger' : 'btn-light'; ?>">Rejected (<?php echo $totalUserRejected; ?>)</a>
+                        <a href="LeaveApplication.php?status=CANCELLED#my-requests" class="btn btn-sm rounded-pill px-3 <?php echo ($statusFilter === 'CANCELLED') ? 'btn-secondary' : 'btn-light'; ?>">Cancelled (<?php echo $totalUserCancelled; ?>)</a>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-light text-muted uppercase small">
+                                <tr>
+                                    <th class="ps-4">Ref #</th>
+                                    <th>Leave Category</th>
+                                    <th>Duration</th>
+                                    <th>Days</th>
+                                    <th>Recommendation</th>
+                                    <th>Final Status</th>
+                                    <th>Document</th>
+                                    <th class="pe-4 text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (empty($userHistoryList)): ?>
+                                    <tr>
+                                        <td colspan="8" class="text-center py-5 text-muted">
+                                            <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+                                            No leave applications found matching filter.
+                                        </td>
+                                    </tr>
+                                <?php else: ?>
+                                    <?php foreach ($userHistoryList as $row): ?>
+                                        <?php 
+                                        $lId = $row['lId'];
+                                        $lTypeStr = $row['leave_name'] ?? 'Leave';
+                                        $fromDate = date('M d, Y', strtotime($row['lLeaveFromDate']));
+                                        $toDate = date('M d, Y', strtotime($row['lLeaveToDate']));
+                                        $days = $row['lTotalLeaveDays'];
+                                        $isRecom = intval($row['lIsRecomanded']);
+                                        $isAppr = intval($row['lIsApproved']);
+                                        $hasDoc = !empty($row['lDocumentPath']);
+                                        ?>
+                                        <tr>
+                                            <td class="ps-4 fw-bold">#<?php echo $lId; ?></td>
+                                            <td><span class="badge bg-dark text-white"><?php echo htmlspecialchars($lTypeStr); ?></span></td>
+                                            <td class="small text-dark"><?php echo $fromDate . ' — ' . $toDate; ?></td>
+                                            <td><span class="fw-bold text-primary"><?php echo $days; ?>d</span></td>
+                                            <td>
+                                                <?php if ($isRecom === 1): ?>
+                                                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Recommended</span>
+                                                <?php elseif ($isRecom === -1): ?>
+                                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill">Declined</span>
+                                                <?php else: ?>
+                                                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill">Pending Rec.</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <?php if ($isAppr === 1): ?>
+                                                    <span class="badge bg-success rounded-pill px-3 py-1"><i class="bi bi-check-circle me-1"></i>Approved</span>
+                                                <?php elseif ($isAppr === -1): ?>
+                                                    <span class="badge bg-danger rounded-pill px-3 py-1"><i class="bi bi-x-circle me-1"></i>Rejected</span>
+                                                <?php elseif ($isAppr === -2): ?>
+                                                    <span class="badge bg-secondary rounded-pill px-3 py-1"><i class="bi bi-slash-circle me-1"></i>Cancelled</span>
+                                                <?php else: ?>
+                                                    <span class="badge bg-warning text-dark rounded-pill px-3 py-1"><i class="bi bi-clock me-1"></i>Pending Final</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td>
+                                                <?php if ($hasDoc): ?>
+                                                    <a href="../controller/LeaveDocumentController.php?id=<?php echo $lId; ?>" target="_blank" class="btn btn-sm btn-outline-info rounded-pill px-2 py-0" title="View Supporting Document">
+                                                        <i class="bi bi-paperclip"></i> Attachment
+                                                    </a>
+                                                <?php else: ?>
+                                                    <span class="text-muted small">None</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="pe-4 text-end">
+                                                <div class="btn-group">
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 me-1" data-bs-toggle="modal" data-bs-target="#viewModal<?php echo $lId; ?>">
+                                                        <i class="bi bi-eye"></i> View
+                                                    </button>
+                                                    <a href="printApplicationForUser.php?id=<?php echo $lId; ?>" target="_blank" class="btn btn-sm btn-outline-primary rounded-3 me-1">
+                                                        <i class="bi bi-printer"></i> Print
+                                                    </a>
+                                                    <?php if (in_array($isAppr, [0, 1]) && $isRecom !== -1): ?>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-3" data-bs-toggle="modal" data-bs-target="#cancelModal<?php echo $lId; ?>">
+                                                            <i class="bi bi-x-circle"></i> Cancel
+                                                        </button>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </td>
+                                        </tr>
+
+                                        <!-- View Modal -->
+                                        <div class="modal fade" id="viewModal<?php echo $lId; ?>" tabindex="-1">
+                                            <div class="modal-dialog modal-dialog-centered">
+                                                <div class="modal-content rounded-4 border-0 shadow">
+                                                    <div class="modal-header border-0 pb-0">
+                                                        <h5 class="modal-title fw-bold"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Leave Request details #<?php echo $lId; ?></h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body p-4">
+                                                        <div class="p-3 bg-light rounded-3 mb-3">
+                                                            <div class="d-flex justify-content-between mb-2">
+                                                                <span class="text-muted">Category:</span>
+                                                                <strong class="text-primary"><?php echo htmlspecialchars($lTypeStr); ?></strong>
+                                                            </div>
+                                                            <div class="d-flex justify-content-between mb-2">
+                                                                <span class="text-muted">Duration:</span>
+                                                                <span><?php echo $fromDate; ?> to <?php echo $toDate; ?> (<?php echo $days; ?> days)</span>
+                                                            </div>
+                                                            <div class="d-flex justify-content-between mb-2">
+                                                                <span class="text-muted">Standby Colleague:</span>
+                                                                <span><?php echo htmlspecialchars($row['lAlternativeEmployeeCardNumber'] ?: 'N/A'); ?></span>
+                                                            </div>
+                                                            <div class="d-flex justify-content-between">
+                                                                <span class="text-muted">Contact Address:</span>
+                                                                <span><?php echo htmlspecialchars($row['lEmployeeImargencyAddress'] ?: 'N/A'); ?></span>
+                                                            </div>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label text-muted small fw-semibold">Reason for Leave</label>
+                                                            <p class="p-3 bg-body-tertiary rounded-3 border text-dark mb-0"><?php echo htmlspecialchars($row['lLeaveReason'] ?: 'No reason specified'); ?></p>
+                                                        </div>
+                                                        <?php if (!empty($row['lCancelReason'])): ?>
+                                                            <div class="mb-3">
+                                                                <label class="form-label text-danger small fw-semibold">Cancellation Reason</label>
+                                                                <p class="p-3 bg-danger-subtle text-danger rounded-3 border border-danger-subtle mb-0"><?php echo htmlspecialchars($row['lCancelReason']); ?></p>
+                                                            </div>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <div class="modal-footer border-0 pt-0">
+                                                        <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Close</button>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
-                                    <?php endif; ?>
 
-                                    <div class="mb-3">
-                                        <label class="form-label text-muted small fw-semibold">Applicant</label>
-                                        <input type="text" class="form-control bg-body-tertiary" value="<?php echo htmlspecialchars($_SESSION['officeUserName']); ?>" readonly>
-                                        <input type="hidden" name="livEmpCode" value="<?php echo htmlspecialchars($userCode); ?>">
-                                        <input type="hidden" name="livType" value="<?php echo $empLeaveType; ?>">
-                                        <input type="hidden" name="livEmpFrom" value="<?php echo htmlspecialchars($empLeaveFrom); ?>">
-                                        <input type="hidden" name="livEmpTo" value="<?php echo htmlspecialchars($empLeaveTo); ?>">
-                                        <input type="hidden" name="livEmpReason" value="<?php echo htmlspecialchars($empLeaveReason); ?>">
-                                        <input type="hidden" name="livAltEmployeeCode" value="<?php echo htmlspecialchars($altEmpCodeName); ?>">
-                                        <input type="hidden" name="livEmpAddress" value="<?php echo htmlspecialchars($empAddress); ?>">
+                                        <!-- Cancel Modal -->
+                                        <?php if (in_array($isAppr, [0, 1]) && $isRecom !== -1): ?>
+                                            <div class="modal fade" id="cancelModal<?php echo $lId; ?>" tabindex="-1">
+                                                <div class="modal-dialog modal-dialog-centered">
+                                                    <div class="modal-content rounded-4 border-0 shadow">
+                                                        <form action="../controller/LeaveApplicationController.php" method="POST">
+                                                            <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
+                                                            <input type="hidden" name="btnCancelLeave" value="<?php echo $lId; ?>">
+                                                            <div class="modal-header border-0 pb-0">
+                                                                <h5 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>Cancel Leave Request #<?php echo $lId; ?></h5>
+                                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                            </div>
+                                                            <div class="modal-body p-4">
+                                                                <p class="mb-3 text-dark">Are you sure you want to cancel this leave application? <?php echo ($isAppr === 1) ? '<strong>Note:</strong> Since this request was approved, your deducted balance will be automatically restored.' : ''; ?></p>
+                                                                <div class="mb-3">
+                                                                    <label class="form-label fw-semibold">Reason for Cancellation <span class="text-danger">*</span></label>
+                                                                    <textarea class="form-control" name="cancel_reason" rows="3" placeholder="Provide cancellation reason..." required></textarea>
+                                                                </div>
+                                                            </div>
+                                                            <div class="modal-footer border-0 pt-0">
+                                                                <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Keep Application</button>
+                                                                <button type="submit" class="btn btn-danger rounded-3 px-4">Confirm Cancellation</button>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        <?php endif; ?>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seek Leave Modal (Universal Access) -->
+            <div class="modal fade" id="seekLeaveModal" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered modal-lg">
+                    <div class="modal-content rounded-4 border-0 shadow">
+                        <form action="../controller/LeaveApplicationController.php" method="POST" enctype="multipart/form-data">
+                            <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
+                            <div class="modal-header border-0 pb-0">
+                                <h5 class="modal-title fw-bold"><i class="bi bi-calendar-plus-fill me-2 text-primary"></i>+ Seek Leave Request</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-4">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">Applicant</label>
+                                        <input type="text" class="form-control bg-light" value="<?php echo htmlspecialchars($_SESSION['officeUserName'] . ' (' . $userCode . ')'); ?>" readonly>
                                     </div>
-
-                                    <div class="p-3 bg-body-tertiary rounded-3 border mb-3 small">
-                                        <div class="d-flex justify-content-between mb-1">
-                                            <span class="text-muted">Leave Type:</span>
-                                            <span class="fw-bold text-primary"><?php echo htmlspecialchars($selectedLt); ?></span>
-                                        </div>
-                                        <div class="d-flex justify-content-between mb-1">
-                                            <span class="text-muted">Duration:</span>
-                                            <span class="fw-semibold"><?php echo htmlspecialchars($empLeaveFrom); ?> to <?php echo htmlspecialchars($empLeaveTo); ?></span>
-                                        </div>
-                                        <div class="d-flex justify-content-between">
-                                            <span class="text-muted">Net Chargeable Days:</span>
-                                            <span class="fw-bold text-success fs-6"><?php echo $empLeaveDays; ?> Days</span>
-                                        </div>
-                                    </div>
-
-                                    <div class="d-grid gap-2">
-                                        <button type="submit" name="btnFinalSubmit" class="btn btn-primary-kuberam py-2.5 font-heading fw-semibold">
-                                            <i class="bi bi-send-fill me-1"></i> Confirm & Submit Application
-                                        </button>
-                                        <a href="LeaveApplication.php" class="btn btn-light border btn-sm text-muted">Cancel</a>
-                                    </div>
-                                </form>
-
-                            <?php else: ?>
-                                <!-- Initial Application Form with Dynamic Leave Types -->
-                                <form role="form" action="../controller/LeaveApplicationController.php" method="post">
-                                    <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
-                                    <!-- Dynamic Leave Type Selection -->
-                                    <div class="mb-3">
-                                        <label class="form-label text-muted small fw-semibold">Select Leave Category</label>
-                                        <select name="livEmplivType" class="form-select form-select-lg fw-semibold" required>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">Leave Category <span class="text-danger">*</span></label>
+                                        <select name="livEmplivType" id="seek_leave_type" class="form-select" onchange="toggleDocumentField()" required>
+                                            <option value="">-- Select Leave Category --</option>
                                             <?php foreach ($leaveSummaries as $tId => $data): ?>
                                                 <?php 
                                                 $ltInfo = $data['info'];
                                                 $sum = $data['summary'];
+                                                $reqDoc = !empty($ltInfo['requires_document']) ? 1 : 0;
                                                 ?>
-                                                <option value="<?php echo $tId; ?>">
+                                                <option value="<?php echo $tId; ?>" data-reqdoc="<?php echo $reqDoc; ?>">
                                                     <?php echo htmlspecialchars($ltInfo['leave_name']) . ' (' . htmlspecialchars($ltInfo['leave_code']) . ') — ' . number_format($sum['available_balance'], 1) . ' days available'; ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>
                                     </div>
-
-                                    <div class="row g-2 mb-3">
-                                        <div class="col-6">
-                                            <label for="livEmplivFrom" class="form-label text-muted small fw-semibold">From Date</label>
-                                            <input type="date" name="livEmplivFrom" id="livEmplivFrom" class="form-control" required>
-                                        </div>
-                                        <div class="col-6">
-                                            <label for="livEmplivTo" class="form-label text-muted small fw-semibold">To Date</label>
-                                            <input type="date" name="livEmplivTo" id="livEmplivTo" class="form-control" required>
-                                        </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">From Date <span class="text-danger">*</span></label>
+                                        <input type="date" name="livEmplivFrom" class="form-control" required>
                                     </div>
-
-                                    <?php if (isset($_SESSION['appError'])): ?>
-                                        <div class="alert alert-danger border-0 small rounded-3 mb-3 d-flex align-items-center gap-2">
-                                            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                                            <div><?php echo htmlspecialchars($_SESSION['appError']); unset($_SESSION['appError']); ?></div>
-                                        </div>
-                                    <?php endif; ?>
-                                    
-                                    <div class="mb-3">
-                                        <label for="livAltEmpCode" class="form-label text-muted small fw-semibold">Standby Alternative Colleague</label>
-                                        <select name="livAltEmpCode" id="livAltEmpCode" class="form-select" required>
-                                            <option value="">-- Select Colleague --</option>
-                                            <?php
-                                            if ($allEmployeesRes) {
-                                                mysqli_data_seek($allEmployeesRes, 0);
-                                                while ($empR = mysqli_fetch_array($allEmployeesRes)) {
-                                                    if ($empR['eEmployeeCodeNumber'] != $userCode) {
-                                                        echo "<option value='" . htmlspecialchars($empR['eEmployeeCodeNumber']) . "'>" . htmlspecialchars($empR['eFirstName'] . " " . $empR['eLastName'] . " (" . $empR['eEmployeeCodeNumber'] . ")") . "</option>";
-                                                    }
-                                                }
-                                            }
-                                            ?>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">To Date <span class="text-danger">*</span></label>
+                                        <input type="date" name="livEmplivTo" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">Standby Alternative Colleague <span class="text-danger">*</span></label>
+                                        <select name="livAltEmpCode" class="form-select" required>
+                                            <option value="">-- Select Standby Colleague --</option>
+                                            <?php foreach ($allEmployees as $empR): ?>
+                                                <?php if ($empR['eEmployeeCodeNumber'] !== $userCode): ?>
+                                                    <option value="<?php echo htmlspecialchars($empR['eEmployeeCodeNumber']); ?>">
+                                                        <?php echo htmlspecialchars($empR['eFirstName'] . ' ' . $empR['eLastName'] . ' (' . $empR['eEmployeeCodeNumber'] . ')'); ?>
+                                                    </option>
+                                                <?php endif; ?>
+                                            <?php endforeach; ?>
                                         </select>
                                     </div>
-
-                                    <div class="mb-3">
-                                        <label for="livAddress" class="form-label text-muted small fw-semibold">Address During Leave</label>
-                                        <input type="text" name="livAddress" id="livAddress" class="form-control" placeholder="Contact address / location" required>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">Contact Address / Location <span class="text-danger">*</span></label>
+                                        <input type="text" name="livAddress" class="form-control" placeholder="Address during leave" required>
                                     </div>
-
-                                    <div class="mb-3">
-                                        <label for="livReason" class="form-label text-muted small fw-semibold">Reason for Leave</label>
-                                        <textarea name="livReason" id="livReason" rows="2" class="form-control" placeholder="Brief explanation..." required></textarea>
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold">Reason for Leave <span class="text-danger">*</span></label>
+                                        <textarea name="livReason" rows="2" class="form-control" placeholder="Provide detailed explanation..." required></textarea>
                                     </div>
-
-                                    <button type="submit" name="btnSubmit" class="btn btn-primary-kuberam w-100 py-2.5 font-heading fw-semibold">
-                                        <i class="bi bi-arrow-right-circle-fill me-1"></i> Proceed to Review
-                                    </button>
-                                </form>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Right Column: Personal Application History -->
-                <div class="col-12 col-lg-7 col-xl-8">
-                    <div class="card-modern h-100 shadow-sm">
-                        <div class="card-header-modern d-flex justify-content-between align-items-center">
-                            <h5 class="m-0 font-heading fw-bold fs-6">
-                                <i class="bi bi-clock-history text-primary me-2"></i>My Leave History & Status
-                            </h5>
-                            <span class="badge bg-light text-dark border fw-normal">Logged User: <?php echo htmlspecialchars($userCode); ?></span>
-                        </div>
-                        <div class="card-body-modern p-0">
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0">
-                                    <thead class="bg-light text-muted uppercase small">
-                                        <tr>
-                                            <th class="ps-4">Ref #</th>
-                                            <th>Type</th>
-                                            <th>From / To Date</th>
-                                            <th>Days</th>
-                                            <th>Recommendation</th>
-                                            <th>Final Status</th>
-                                            <th class="pe-4 text-end">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php
-                                        if ($userHistoryRes && mysqli_num_rows($userHistoryRes) > 0) {
-                                            while ($row = mysqli_fetch_array($userHistoryRes)) {
-                                                $lId = $row['lId'];
-                                                $lType = intval($row['lLeaveId']);
-                                                $lTypeStr = isset($leaveSummaries[$lType]) ? $leaveSummaries[$lType]['info']['leave_code'] : (($lType == 1) ? 'SL' : 'EL');
-                                                $fromDate = date('M d, Y', strtotime($row['lLeaveFromDate']));
-                                                $toDate = date('M d, Y', strtotime($row['lLeaveToDate']));
-                                                $days = $row['lTotalLeaveDays'];
-                                                $isRecom = $row['lIsRecomanded'];
-                                                $isAppr = $row['lIsApproved'];
-                                                ?>
-                                                <tr>
-                                                    <td class="ps-4 fw-semibold">#<?php echo $lId; ?></td>
-                                                    <td><span class="badge bg-secondary"><?php echo htmlspecialchars($lTypeStr); ?></span></td>
-                                                    <td class="small"><?php echo $fromDate . ' - ' . $toDate; ?></td>
-                                                    <td class="fw-bold"><?php echo $days; ?>d</td>
-                                                    <td>
-                                                        <?php if ($isRecom == 1): ?>
-                                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Recommended</span>
-                                                        <?php elseif ($isRecom == -1): ?>
-                                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Not Recommended</span>
-                                                        <?php else: ?>
-                                                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle">Pending Rec.</span>
-                                                        <?php endif; ?>
-                                                    </td>
-                                                    <td>
-                                                        <?php if ($isAppr == 1): ?>
-                                                            <span class="badge bg-success">Approved</span>
-                                                        <?php elseif ($isAppr == -1): ?>
-                                                            <span class="badge bg-danger">Rejected</span>
-                                                        <?php else: ?>
-                                                            <span class="badge bg-warning text-dark">Pending Final</span>
-                                                        <?php endif; ?>
-                                                    </td>
-                                                    <td class="pe-4 text-end">
-                                                        <a href="printApplicationForUser.php?id=<?php echo $lId; ?>" target="_blank" class="btn btn-sm btn-outline-secondary rounded-3">
-                                                            <i class="bi bi-printer"></i> Print
-                                                        </a>
-                                                    </td>
-                                                </tr>
-                                                <?php
-                                            }
-                                        } else {
-                                            echo "<tr><td colspan='7' class='text-center py-5 text-muted'><i class='bi bi-inbox fs-2 d-block mb-2'></i>No leave applications submitted yet.</td></tr>";
-                                        }
-                                        ?>
-                                    </tbody>
-                                </table>
+                                    <div class="col-12" id="document_upload_container" style="display: none;">
+                                        <div class="p-3 bg-warning-subtle rounded-3 border border-warning">
+                                            <label class="form-label fw-bold text-dark"><i class="bi bi-paperclip me-1"></i>Attach Supporting Document <span class="text-danger">*</span></label>
+                                            <input type="file" name="leave_document" id="leave_document_input" class="form-control">
+                                            <small class="text-muted d-block mt-1">Accepted formats: JPG, PNG, PDF (Max file size: 5 MB)</small>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
+                            <div class="modal-footer border-0 pt-0">
+                                <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" name="btnSubmit" class="btn btn-primary rounded-3 px-4 fw-bold">Proceed to Review</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div>
+
         </main>
     </div>
 </div>
+
+<script>
+function toggleDocumentField() {
+    var select = document.getElementById('seek_leave_type');
+    var container = document.getElementById('document_upload_container');
+    var input = document.getElementById('leave_document_input');
+    
+    if (select && select.selectedIndex >= 0) {
+        var selectedOpt = select.options[select.selectedIndex];
+        var reqDoc = selectedOpt.getAttribute('data-reqdoc');
+        if (reqDoc === "1") {
+            container.style.display = "block";
+            input.setAttribute('required', 'required');
+        } else {
+            container.style.display = "none";
+            input.removeAttribute('required');
+        }
+    }
+}
+</script>
 
 <?php include("includes/footer.php"); ?>

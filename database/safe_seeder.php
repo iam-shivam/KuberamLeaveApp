@@ -39,7 +39,8 @@ function runSafeSeeder() {
     // 1. Run database migrations DDL if required
     $migFiles = [
         __DIR__ . '/migration_employee_rbac_onboarding.sql',
-        __DIR__ . '/migration_centralized_leave_management.sql'
+        __DIR__ . '/migration_centralized_leave_management.sql',
+        __DIR__ . '/migration_leave_cancellation_documents.sql'
     ];
     foreach ($migFiles as $migFile) {
         if (file_exists($migFile)) {

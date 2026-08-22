@@ -23,14 +23,14 @@
 			return $this->executePrepared($sql);
 		}
 		
-		function applyForLeave($livEmpCode,$livDate,$livLeaveId,$livEmpAddress,$livEmpFrom,$livEmpTo,$livTotalLeaveDays,$livTotalLeaveDaysRemain,$livEmpReason,$livAltEmpCode,$livIsApproved,$livIsRecomanded)
+		function applyForLeave($livEmpCode,$livDate,$livLeaveId,$livEmpAddress,$livEmpFrom,$livEmpTo,$livTotalLeaveDays,$livTotalLeaveDaysRemain,$livEmpReason,$livAltEmpCode,$livIsApproved,$livIsRecomanded,$livDocPath = null)
 		{
 			$this->check=0;
 			$sql = "INSERT INTO employeeleaveapplicationdetails 
-			        (lEmployeeCodeNumberWhoApply, lApplyDate, lLeaveId, lEmployeeImargencyAddress, lLeaveFromDate, lLeaveToDate, lTotalLeaveDays, lTotalLeaveDaysRemain, lLeaveReason, lAlternativeEmployeeCardNumber, lIsApproved, lIsRecomanded) 
-			        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-			$result = $this->executePrepared($sql, "ssisssidsiii", [
-				$livEmpCode, $livDate, $livLeaveId, $livEmpAddress, $livEmpFrom, $livEmpTo, $livTotalLeaveDays, $livTotalLeaveDaysRemain, $livEmpReason, $livAltEmpCode, $livIsApproved, $livIsRecomanded
+			        (lEmployeeCodeNumberWhoApply, lApplyDate, lLeaveId, lEmployeeImargencyAddress, lLeaveFromDate, lLeaveToDate, lTotalLeaveDays, lTotalLeaveDaysRemain, lLeaveReason, lAlternativeEmployeeCardNumber, lIsApproved, lIsRecomanded, lDocumentPath) 
+			        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+			$result = $this->executePrepared($sql, "ssisssidsiiis", [
+				$livEmpCode, $livDate, $livLeaveId, $livEmpAddress, $livEmpFrom, $livEmpTo, $livTotalLeaveDays, $livTotalLeaveDaysRemain, $livEmpReason, $livAltEmpCode, $livIsApproved, $livIsRecomanded, $livDocPath
 			]);
 			if($result)
 			{
@@ -269,7 +269,7 @@
 		
 		function empLastApplicationInfo($empId)
 		{
-			$sql = "SELECT emp.eFirstName, emp.eLastName, dpt.dptName, desi.desiDesignationName, ld.lType, eld.lEmployeeCodeNumberWhoApply, eld.lApplyDate, eld.lLeaveId, eld.lEmployeeImargencyAddress, eld.lAlternativeEmployeeCardNumber, eld.lTotalLeaveDays, eld.lLeaveFromDate, eld.lLeaveToDate, eld.lLeaveReason, emp.ePhoneNumberPersonal, emp.ePhoneNumberOffice 
+			$sql = "SELECT emp.eFirstName, emp.eLastName, dpt.dptName, desi.desiDesignationName, ld.lType, eld.lEmployeeCodeNumberWhoApply, eld.lApplyDate, eld.lLeaveId, eld.lEmployeeImargencyAddress, eld.lAlternativeEmployeeCardNumber, eld.lTotalLeaveDays, eld.lLeaveFromDate, eld.lLeaveToDate, eld.lLeaveReason, eld.lIsApproved, eld.lIsRecomanded, eld.lDocumentPath, emp.ePhoneNumberPersonal, emp.ePhoneNumberOffice 
 			        FROM employeeleaveapplicationdetails eld 
 			        INNER JOIN employeeinfo emp ON eld.lEmployeeCodeNumberWhoApply = emp.eEmployeeCodeNumber 
 			        INNER JOIN employeedepartment dpt ON dpt.dptId = emp.eDptId 
@@ -278,8 +278,104 @@
 			        WHERE eld.lId = ?";
 			return $this->executePrepared($sql, "i", [$empId]);
 		}
-		
-		//unnecessery for main concept of Leave Application END
+
+		/**
+		 * Transaction-safe Leave Application Cancellation
+		 */
+		public function cancelLeaveApplication($applicationId, $userCode, $reason = '')
+		{
+			$conn = $this->getConnection();
+			$appId = intval($applicationId);
+			$safeCanceller = mysqli_real_escape_string($conn, $userCode);
+			$safeReason = mysqli_real_escape_string($conn, $reason);
+
+			// Fetch application details
+			$sql = "SELECT * FROM `employeeleaveapplicationdetails` WHERE `lId` = $appId LIMIT 1";
+			$res = mysqli_query($conn, $sql);
+			if (!$res || mysqli_num_rows($res) == 0) {
+				return ['success' => false, 'message' => 'Leave application not found.'];
+			}
+
+			$appRow = mysqli_fetch_assoc($res);
+			$applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
+			$leaveTypeId = intval($appRow['lLeaveId']);
+			$days = floatval($appRow['lTotalLeaveDays']);
+			$currentStatus = intval($appRow['lIsApproved']);
+
+			// Double cancellation check
+			if ($currentStatus === -2) {
+				return ['success' => false, 'message' => 'This leave application has already been cancelled.'];
+			}
+
+			// Rejection check
+			if ($currentStatus === -1) {
+				return ['success' => false, 'message' => 'Cannot cancel a rejected leave application.'];
+			}
+
+			// Transaction safety
+			mysqli_begin_transaction($conn);
+
+			try {
+				// If status was APPROVED (1), restore deducted balance
+				if ($currentStatus === 1) {
+					$objCredit = new LeaveCreditModel();
+					$restored = $objCredit->restoreOnCancellation($applicantCode, $leaveTypeId, $days, $appId, $safeCanceller);
+					if (!$restored) {
+						throw new Exception("Failed to restore leave balance on cancellation.");
+					}
+				}
+
+				// Update application status to CANCELLED (-2)
+				$upSql = "UPDATE `employeeleaveapplicationdetails` 
+				          SET `lIsApproved` = -2, `lIsRecomanded` = -2, `lCancelledBy` = '$safeCanceller', `lCancelDate` = NOW(), `lCancelReason` = '$safeReason' 
+				          WHERE `lId` = $appId";
+				if (!mysqli_query($conn, $upSql)) {
+					throw new Exception("Failed to update application status to CANCELLED.");
+				}
+
+				// Write to audit log if not already written by restoreOnCancellation
+				if ($currentStatus !== 1) {
+					$ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+					$auditSql = "INSERT INTO `leave_balance_audit` (`action`, `created_by`, `target_employee`, `leave_type_id`, `details`, `ip_address`)
+					             VALUES ('LEAVE_CANCELLED', '$safeCanceller', '$applicantCode', $leaveTypeId, 'Pending Application Ref #$appId cancelled by $safeCanceller. Reason: $safeReason', '$ip')";
+					mysqli_query($conn, $auditSql);
+				}
+
+				mysqli_commit($conn);
+				return ['success' => true, 'message' => 'Leave application cancelled successfully.'];
+			} catch (Exception $e) {
+				mysqli_rollback($conn);
+				return ['success' => false, 'message' => $e->getMessage()];
+			}
+		}
+
+		/**
+		 * Fetch filtered leave history for a specific employee
+		 */
+		public function getFilteredUserApplications($userCode, $statusFilter = 'ALL')
+		{
+			$conn = $this->getConnection();
+			$safeCode = mysqli_real_escape_string($conn, $userCode);
+			$conds = ["eld.`lEmployeeCodeNumberWhoApply` = '$safeCode'"];
+
+			if ($statusFilter === 'PENDING') {
+				$conds[] = "(eld.`lIsApproved` = 0 OR eld.`lIsApproved` IS NULL) AND (eld.`lIsRecomanded` != -1)";
+			} elseif ($statusFilter === 'APPROVED') {
+				$conds[] = "eld.`lIsApproved` = 1";
+			} elseif ($statusFilter === 'REJECTED') {
+				$conds[] = "eld.`lIsApproved` = -1 OR eld.`lIsRecomanded` = -1";
+			} elseif ($statusFilter === 'CANCELLED') {
+				$conds[] = "eld.`lIsApproved` = -2";
+			}
+
+			$sql = "SELECT eld.*, COALESCE(lt.leave_name, ld.lType) as `leave_name`, COALESCE(lt.leave_code, 'LV') as `leave_code`
+			        FROM `employeeleaveapplicationdetails` eld 
+			        LEFT JOIN `leave_types` lt ON eld.`lLeaveId` = lt.`id`
+			        LEFT JOIN `leavedetails` ld ON eld.`lLeaveId` = ld.`lId`
+			        WHERE " . implode(" AND ", $conds) . "
+			        ORDER BY eld.`lId` DESC";
+			return mysqli_query($conn, $sql);
+		}
 	}
 	
 ?>

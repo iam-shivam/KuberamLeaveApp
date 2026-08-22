@@ -42,7 +42,14 @@ if (class_exists('LeaveApplication')) {
             <li class="nav-item">
                 <a href="LeaveApplication.php" class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
                     <i class="bi bi-speedometer2"></i>
-                    <span>Portal Dashboard</span>
+                    <span>Dashboard</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="LeaveApplication.php#my-requests" class="nav-link">
+                    <i class="bi bi-clock-history"></i>
+                    <span>My Leave Requests</span>
                 </a>
             </li>
 
@@ -162,8 +169,15 @@ if (class_exists('LeaveApplication')) {
 
             <li class="nav-item">
                 <a href="LeaveApplication.php" class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
-                    <i class="bi bi-calendar-range-fill"></i>
-                    <span>Portal Dashboard</span>
+                    <i class="bi bi-speedometer2"></i>
+                    <span>Dashboard</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a href="LeaveApplication.php#my-requests" class="nav-link">
+                    <i class="bi bi-clock-history"></i>
+                    <span>My Leave Requests</span>
                 </a>
             </li>
 

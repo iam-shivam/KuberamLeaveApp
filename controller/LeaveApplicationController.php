@@ -248,7 +248,9 @@ if (isset($_POST['btnApproved']))
 
             // Notify Employee
             $objNotif = new NotificationModel();
-            $leaveName = ($leaveTypeId == 1) ? 'Sick Leave' : (($leaveTypeId == 2) ? 'Annual Leave' : 'Personal Leave');
+            $objType = new LeaveTypeModel();
+            $lt = $objType->getLeaveTypeById($leaveTypeId);
+            $leaveName = $lt ? $lt['leave_name'] : 'Leave';
             $objNotif->createNotification(
                 $applicantCode, 'LEAVE_APPROVED', $livId,
                 "Leave Application Approved",
@@ -303,7 +305,9 @@ if (isset($_POST['btnNotApproved']))
         if ($objLeaveApplication->CreatedOrNot) {
             // Notify Employee
             $objNotif = new NotificationModel();
-            $leaveName = ($leaveTypeId == 1) ? 'Sick Leave' : 'Annual Leave';
+            $objType = new LeaveTypeModel();
+            $lt = $objType->getLeaveTypeById($leaveTypeId);
+            $leaveName = $lt ? $lt['leave_name'] : 'Leave';
             $objNotif->createNotification(
                 $applicantCode, 'LEAVE_REJECTED', $livId,
                 "Leave Application Declined",

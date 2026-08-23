@@ -301,10 +301,17 @@ function viewEmployeeDetails(empCode) {
     
     fetch('../controller/GetEmployeeDetailsController.php?empCode=' + encodeURIComponent(empCode))
         .then(function(res) { 
-            if (!res.ok) throw new Error('Network error ' + res.status);
-            return res.json(); 
+            return res.text(); 
         })
-        .then(function(data) {
+        .then(function(text) {
+            var data;
+            try {
+                data = JSON.parse(text);
+            } catch (e) {
+                console.error('API Invalid JSON response:', text);
+                document.getElementById('dynEmpBalancesContainer').innerHTML = '<div class="text-danger small py-2">Error loading employee profile (invalid format).</div>';
+                return;
+            }
             if (!data || !data.success) {
                 document.getElementById('dynEmpBalancesContainer').innerHTML = '<div class="text-danger small py-2">' + (data.message || 'Error fetching employee details.') + '</div>';
                 return;

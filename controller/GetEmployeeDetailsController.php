@@ -1,11 +1,15 @@
 <?php
-session_start();
-header('Content-Type: application/json');
+error_reporting(0);
+ini_set('display_errors', '0');
+ob_start();
 
-require_once(__DIR__ . "/../model/DbOperationModel.php");
-require_once(__DIR__ . "/../model/LeaveCreditModel.php");
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 if (!isset($_SESSION['officeUserName'])) {
+    ob_clean();
+    header('Content-Type: application/json');
     echo json_encode(['success' => false, 'message' => 'Unauthorized access.']);
     exit();
 }
@@ -78,4 +82,7 @@ $data = [
     'canViewDocs' => $isAdmin
 ];
 
+ob_clean();
+header('Content-Type: application/json');
 echo json_encode($data);
+exit();

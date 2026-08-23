@@ -91,9 +91,9 @@
 			$objDbOperation = new DbOperation();
 			$this->check=0;
 			
-			$columnsName = "emp.eEmpType,emp.eId,emp.eDptId,emp.eEmployeeVerification,emp.eEmployeeCodeNumber,emp.eFirstName,emp.eLastName,dpt.dptName,desi.desiDesignationName";
+			$columnsName = "emp.eEmpType,emp.eId,emp.eDptId,emp.eEmployeeVerification,emp.eEmployeeCodeNumber,emp.eFirstName,emp.eLastName,IFNULL(dpt.dptName, 'Management / Unassigned') AS dptName,IFNULL(desi.desiDesignationName, 'Administrator / Executive') AS desiDesignationName,emp.onboarding_status,emp.eEmailAddress,emp.ePhoneNumberPersonal,emp.ePhoneNumberOffice,emp.eJoiningDate";
 			//database column name
-			$tablesName = "employeeinfo emp INNER JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId INNER JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId";
+			$tablesName = "employeeinfo emp LEFT JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId LEFT JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId";
 			//database table name
 			$conditions = "ORDER BY emp.eId ASC";
 			// conditions, what we want to apply

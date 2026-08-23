@@ -1,4 +1,4 @@
-<?php 
+<?php
 session_start();
 $assetPath = "../assets/";
 $pageTitle = "Kuberam Infotech | Force Password Change";
@@ -14,17 +14,21 @@ if (!isset($_SESSION['officeUserName'])) {
     <div class="auth-card text-center" style="max-width: 480px;">
         <!-- Company Logo Branding -->
         <div class="mb-4">
-            <img src="../assets/images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="auth-logo mb-3" style="max-height: 52px; object-fit: contain;">
+            <img src="../assets/images/KeberamInfotechLogo.png" alt="Kuberam Infotech" class="auth-logo mb-3"
+                style="max-height: 52px; object-fit: contain;">
             <h4 class="font-heading fw-bold mb-1">Set Account Password</h4>
             <p class="text-muted small">First Login Security Requirement</p>
         </div>
 
         <div class="alert alert-warning border-0 small rounded-3 text-start mb-4">
-            <i class="bi bi-shield-lock-fill me-1"></i> You are logging in for the first time or using a temporary password. You must set a new password before accessing your dashboard.
+            <i class="bi bi-shield-lock-fill me-1"></i> You are logging in for the first time or using a temporary
+            password. You must set a new password before accessing your dashboard.
         </div>
 
-        <form role="form" action="../controller/UserController.php" method="post" id="changePassForm" class="text-start">
-            <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
+        <form role="form" action="../controller/UserController.php" method="post" id="changePassForm"
+            class="text-start">
+            <?php if (function_exists('renderCsrfField'))
+                renderCsrfField(); ?>
 
             <div class="mb-3">
                 <label for="newPassword" class="form-label">New Password</label>
@@ -32,7 +36,8 @@ if (!isset($_SESSION['officeUserName'])) {
                     <span class="input-group-text bg-body-tertiary border-end-0 text-muted">
                         <i class="bi bi-key"></i>
                     </span>
-                    <input type="password" name="newPassword" placeholder="Enter new password..." class="form-control border-start-0 ps-0" id="newPassword" required minlength="6">
+                    <input type="password" name="newPassword" placeholder="Enter new password..."
+                        class="form-control border-start-0 ps-0" id="newPassword" required minlength="6">
                 </div>
                 <div class="form-text text-muted small mt-1">Minimum 6 characters. Use a mix of letters & numbers.</div>
             </div>
@@ -43,12 +48,15 @@ if (!isset($_SESSION['officeUserName'])) {
                     <span class="input-group-text bg-body-tertiary border-end-0 text-muted">
                         <i class="bi bi-key-fill"></i>
                     </span>
-                    <input type="password" name="confirmPassword" placeholder="Re-enter new password..." class="form-control border-start-0 ps-0" id="confirmPassword" required minlength="6">
+                    <input type="password" name="confirmPassword" placeholder="Re-enter new password..."
+                        class="form-control border-start-0 ps-0" id="confirmPassword" required minlength="6">
                 </div>
-                <div id="passMatchErr" class="text-danger small mt-1 d-none"><i class="bi bi-x-circle me-1"></i> Passwords do not match!</div>
+                <div id="passMatchErr" class="text-danger small mt-1 d-none"><i class="bi bi-x-circle me-1"></i>
+                    Passwords do not match!</div>
             </div>
 
-            <button type="submit" name="btnFirstPasswordChange" id="btnSubmitPass" class="btn btn-primary-kuberam w-100 py-2.5 font-heading fw-semibold shadow-sm">
+            <button type="submit" name="btnFirstPasswordChange" id="btnSubmitPass"
+                class="btn btn-primary-kuberam w-100 py-2.5 font-heading fw-semibold shadow-sm">
                 <i class="bi bi-shield-check me-1"></i> Save Password & Continue
             </button>
         </form>
@@ -60,31 +68,31 @@ if (!isset($_SESSION['officeUserName'])) {
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    var newPass = document.getElementById('newPassword');
-    var confPass = document.getElementById('confirmPassword');
-    var err = document.getElementById('passMatchErr');
-    var btn = document.getElementById('btnSubmitPass');
-    var form = document.getElementById('changePassForm');
+    document.addEventListener('DOMContentLoaded', function () {
+        var newPass = document.getElementById('newPassword');
+        var confPass = document.getElementById('confirmPassword');
+        var err = document.getElementById('passMatchErr');
+        var btn = document.getElementById('btnSubmitPass');
+        var form = document.getElementById('changePassForm');
 
-    form.addEventListener('submit', function(e) {
-        if (newPass.value !== confPass.value) {
-            e.preventDefault();
-            err.classList.remove('d-none');
-            confPass.focus();
-        } else {
-            err.classList.add('d-none');
-        }
-    });
+        form.addEventListener('submit', function (e) {
+            if (newPass.value !== confPass.value) {
+                e.preventDefault();
+                err.classList.remove('d-none');
+                confPass.focus();
+            } else {
+                err.classList.add('d-none');
+            }
+        });
 
-    confPass.addEventListener('input', function() {
-        if (newPass.value !== confPass.value) {
-            err.classList.remove('d-none');
-        } else {
-            err.classList.add('d-none');
-        }
+        confPass.addEventListener('input', function () {
+            if (newPass.value !== confPass.value) {
+                err.classList.remove('d-none');
+            } else {
+                err.classList.add('d-none');
+            }
+        });
     });
-});
 </script>
 
 <?php include("includes/footer.php"); ?>

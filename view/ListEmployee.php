@@ -117,9 +117,14 @@ function filterEmployeeTable() {
                         </thead>
                         <tbody>
                             <?php
-                            $rowCount = 0;
-                            while ($singleResult && ($empResult = mysqli_fetch_array($singleResult))) {
-                                $rowCount++;
+                            $employeesList = [];
+                            if ($singleResult) {
+                                while ($row = mysqli_fetch_array($singleResult)) {
+                                    $employeesList[] = $row;
+                                }
+                            }
+                            $rowCount = count($employeesList);
+                            foreach ($employeesList as $empResult):
                             ?>
                                 <tr data-dept-id="<?php echo htmlspecialchars($empResult['eDptId'] ?? ''); ?>">
                                     <td class="ps-4">
@@ -129,6 +134,11 @@ function filterEmployeeTable() {
                                     </td>
                                     <td class="fw-semibold">
                                         <?php echo htmlspecialchars($empResult['eFirstName']." ".$empResult['eLastName']); ?>
+                                        <?php if (intval($empResult['eEmpType'] ?? 3) === 1): ?>
+                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-0.5 ms-1 small">Super Admin</span>
+                                        <?php elseif (intval($empResult['eEmpType'] ?? 3) === 2): ?>
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-0.5 ms-1 small">Admin</span>
+                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <span class="badge bg-secondary-subtle text-body rounded-pill px-3 py-1"><?php echo htmlspecialchars($empResult['dptName']); ?></span>
@@ -155,8 +165,7 @@ function filterEmployeeTable() {
                                         </button>
                                     </td>
                                 </tr>
-                                <?php include("includes/employee-details-modal.php"); ?>
-                            <?php } ?>
+                            <?php endforeach; ?>
 
                             <?php if ($rowCount == 0): ?>
                                 <tr>
@@ -173,6 +182,13 @@ function filterEmployeeTable() {
                     </table>
                 </div>
             </div>
+
+            <!-- Employee Modals Rendered Outside Table DOM -->
+            <?php 
+            foreach ($employeesList as $empResult) {
+                include("includes/employee-details-modal.php");
+            }
+            ?>
         </main>
     </div>
 </div>

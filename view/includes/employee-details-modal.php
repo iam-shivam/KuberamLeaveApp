@@ -110,7 +110,10 @@ $isAdmin = ($userRoleId == 2 || $isSuperAdmin);
                             <h6 class="fw-bold text-primary mb-2"><i class="bi bi-wallet2 me-1"></i>Configured Allocations for <?php echo htmlspecialchars($empCode); ?></h6>
                             <?php
                             require_once(__DIR__ . "/../../model/LeaveCreditModel.php");
-                            $objCred = new LeaveCreditModel();
+                            static $objCred = null;
+                            if ($objCred === null) {
+                                $objCred = new LeaveCreditModel();
+                            }
                             $balances = $objCred->getAllEmployeeBalances($empCode);
                             if (empty($balances)) {
                                 echo "<div class='text-muted small py-2'>No active leave allocations found for this employee.</div>";

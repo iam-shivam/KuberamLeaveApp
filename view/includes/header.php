@@ -41,6 +41,9 @@ if (!isset($pageTitle)) {
         var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
         var nextTheme = (current === 'dark') ? 'light' : 'dark';
         document.documentElement.setAttribute('data-bs-theme', nextTheme);
+        if (document.body) {
+            document.body.setAttribute('data-bs-theme', nextTheme);
+        }
         localStorage.setItem('kuberam_theme_pref', nextTheme);
         
         var btns = document.querySelectorAll('#theme-toggle-btn');
@@ -60,6 +63,9 @@ if (!isset($pageTitle)) {
 
     document.addEventListener('DOMContentLoaded', function() {
         var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
+        if (document.body) {
+            document.body.setAttribute('data-bs-theme', current);
+        }
         var btns = document.querySelectorAll('#theme-toggle-btn');
         btns.forEach(function(btn) {
             var icon = btn.querySelector('i');

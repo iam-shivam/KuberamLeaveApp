@@ -8,9 +8,9 @@ include("view/includes/header.php");
 <div class="auth-page position-relative">
     <!-- Theme Switcher Top Right -->
     <div class="position-absolute top-0 end-0 p-4">
-        <button id="theme-toggle-btn" onclick="toggleAppTheme()"
-            class="btn btn-light border-0 rounded-circle shadow-sm d-flex align-items-center justify-content-center p-2"
-            style="width: 44px; height: 44px;" title="Switch Theme">
+        <button id="theme-toggle-btn" type="button" onclick="toggleAppTheme()"
+            class="btn btn-outline-secondary border-secondary-subtle rounded-circle shadow-sm d-flex align-items-center justify-content-center p-2"
+            style="width: 44px; height: 44px; z-index: 10;" title="Switch Theme">
             <i class="bi bi-moon-stars-fill text-body-secondary fs-5"></i>
         </button>
     </div>
@@ -18,14 +18,15 @@ include("view/includes/header.php");
     <div class="auth-card text-center">
         <!-- Company Logo Branding -->
         <div class="mb-4">
-            <img src="assets/images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="auth-logo mb-3"
+            <img src="assets/images/KeberamInfotechLogo.png" alt="Kuberam Infotech" class="auth-logo mb-3"
                 style="max-height: 52px; object-fit: contain;">
             <h4 class="font-heading fw-bold mb-1">Leave Management System</h4>
             <!-- <p class="text-muted small mb-0">Enterprise Edition v2.0</p> -->
         </div>
 
         <?php if (isset($_SESSION["LoginError"]) && $_SESSION["LoginError"] == 1): ?>
-            <div id="login-error-alert" class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 text-start py-2.5 px-3 mb-4 border-0 rounded-3 shadow-sm"
+            <div id="login-error-alert"
+                class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 text-start py-2.5 px-3 mb-4 border-0 rounded-3 shadow-sm"
                 role="alert">
                 <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0"></i>
                 <div class="small flex-grow-1">
@@ -115,7 +116,7 @@ include("view/includes/header.php");
                 } else {
                     loginAlert.style.transition = 'opacity 0.5s ease';
                     loginAlert.style.opacity = '0';
-                    setTimeout(function() { loginAlert.remove(); }, 500);
+                    setTimeout(function () { loginAlert.remove(); }, 500);
                 }
             }, 5000);
         }

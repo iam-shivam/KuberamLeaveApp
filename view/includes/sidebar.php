@@ -29,18 +29,22 @@ if (class_exists('LeaveApplication')) {
 <aside id="app-sidebar">
     <div class="sidebar-header flex-column align-items-start gap-1">
         <a href="LeaveApplication.php" class="d-flex align-items-center text-decoration-none">
-            <img src="<?php echo $assetPath; ?>images/KUBERAM INFOTECH LOGO.png" alt="Kuberam Infotech" class="brand-logo-full sidebar-brand-text">
-            <img src="<?php echo $assetPath; ?>images/KuberamInfotechIcon.png" alt="K" class="brand-logo-icon sidebar-brand-icon">
+            <img src="<?php echo $assetPath; ?>images/KeberamInfotechLogo.png" alt="Kuberam Infotech"
+                class="brand-logo-full sidebar-brand-text">
+            <img src="<?php echo $assetPath; ?>images/KuberamInfotechIcon.png" alt="K"
+                class="brand-logo-icon sidebar-brand-icon">
         </a>
     </div>
 
     <ul class="sidebar-nav">
         <?php if ($isSuperAdmin || hasPermission('employee.view') || hasPermission('leave.approve') || hasPermission('role.manage')): ?>
             <!-- ADMIN & MANAGEMENT SUITE -->
-            <li class="nav-header px-3 mb-1 text-muted uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">ADMIN MANAGEMENT SUITE</li>
+            <li class="nav-header px-3 mb-1 text-muted uppercase small fw-bold"
+                style="font-size: 0.7rem; letter-spacing: 0.5px;">ADMIN MANAGEMENT SUITE</li>
 
             <li class="nav-item">
-                <a href="LeaveApplication.php" class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
+                <a href="LeaveApplication.php"
+                    class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard</span>
                 </a>
@@ -48,7 +52,8 @@ if (class_exists('LeaveApplication')) {
 
             <?php if (hasPermission('leave.approve') || $isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="Applications.php" class="nav-link <?php echo ($currentScript == 'Applications.php') ? 'active' : ''; ?>">
+                    <a href="Applications.php"
+                        class="nav-link <?php echo ($currentScript == 'Applications.php') ? 'active' : ''; ?>">
                         <i class="bi bi-file-earmark-check-fill"></i>
                         <span>Pending Approvals</span>
                         <?php if ($recomCount > 0): ?>
@@ -58,7 +63,8 @@ if (class_exists('LeaveApplication')) {
                 </li>
 
                 <li class="nav-item">
-                    <a href="RecomandedApplications.php" class="nav-link <?php echo ($currentScript == 'RecomandedApplications.php') ? 'active' : ''; ?>">
+                    <a href="RecomandedApplications.php"
+                        class="nav-link <?php echo ($currentScript == 'RecomandedApplications.php') ? 'active' : ''; ?>">
                         <i class="bi bi-patch-check-fill"></i>
                         <span>Final Approvals</span>
                         <?php if ($finalCount > 0): ?>
@@ -70,7 +76,8 @@ if (class_exists('LeaveApplication')) {
 
             <?php if ($isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="ManageLeaveTypes.php" class="nav-link <?php echo ($currentScript == 'ManageLeaveTypes.php') ? 'active' : ''; ?>">
+                    <a href="ManageLeaveTypes.php"
+                        class="nav-link <?php echo ($currentScript == 'ManageLeaveTypes.php') ? 'active' : ''; ?>">
                         <i class="bi bi-gear-wide-connected"></i>
                         <span>Leave Types</span>
                     </a>
@@ -79,7 +86,8 @@ if (class_exists('LeaveApplication')) {
 
             <?php if (hasPermission('leave.allocate') || hasPermission('leave.balance.manage') || $isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="ManageCredits.php" class="nav-link <?php echo ($currentScript == 'ManageCredits.php') ? 'active' : ''; ?>">
+                    <a href="ManageCredits.php"
+                        class="nav-link <?php echo ($currentScript == 'ManageCredits.php') ? 'active' : ''; ?>">
                         <i class="bi bi-plus-circle-dotted"></i>
                         <span>Leave Allocations</span>
                     </a>
@@ -88,7 +96,8 @@ if (class_exists('LeaveApplication')) {
 
             <?php if (hasPermission('leave.audit.view') || hasPermission('report.view') || $isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="LeaveAuditHistory.php" class="nav-link <?php echo ($currentScript == 'LeaveAuditHistory.php') ? 'active' : ''; ?>">
+                    <a href="LeaveAuditHistory.php"
+                        class="nav-link <?php echo ($currentScript == 'LeaveAuditHistory.php') ? 'active' : ''; ?>">
                         <i class="bi bi-shield-check"></i>
                         <span>Leave Audit Log</span>
                     </a>
@@ -97,7 +106,8 @@ if (class_exists('LeaveApplication')) {
 
             <?php if (hasPermission('employee.view') || $isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="ListEmployee.php" class="nav-link <?php echo (in_array($currentScript, ['ListEmployee.php', 'AddEmployee.php'])) ? 'active' : ''; ?>">
+                    <a href="ListEmployee.php"
+                        class="nav-link <?php echo (in_array($currentScript, ['ListEmployee.php', 'AddEmployee.php'])) ? 'active' : ''; ?>">
                         <i class="bi bi-people-fill"></i>
                         <span>Employee Directory</span>
                     </a>
@@ -106,7 +116,8 @@ if (class_exists('LeaveApplication')) {
 
             <?php if (hasPermission('document.view') || $isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="EmployeeDocuments.php" class="nav-link <?php echo ($currentScript == 'EmployeeDocuments.php') ? 'active' : ''; ?>">
+                    <a href="EmployeeDocuments.php"
+                        class="nav-link <?php echo ($currentScript == 'EmployeeDocuments.php') ? 'active' : ''; ?>">
                         <i class="bi bi-folder-check"></i>
                         <span>Employee Documents</span>
                     </a>
@@ -115,7 +126,8 @@ if (class_exists('LeaveApplication')) {
 
             <?php if (hasPermission('report.view') || $isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="LeaveLedger.php" class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
+                    <a href="LeaveLedger.php"
+                        class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
                         <i class="bi bi-journal-text"></i>
                         <span>Audit Ledger Reports</span>
                     </a>
@@ -124,7 +136,8 @@ if (class_exists('LeaveApplication')) {
 
             <?php if (hasPermission('role.manage') || $isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="ManageRoles.php" class="nav-link <?php echo ($currentScript == 'ManageRoles.php') ? 'active' : ''; ?>">
+                    <a href="ManageRoles.php"
+                        class="nav-link <?php echo ($currentScript == 'ManageRoles.php') ? 'active' : ''; ?>">
                         <i class="bi bi-shield-lock-fill"></i>
                         <span>Roles & Admins</span>
                     </a>
@@ -133,24 +146,28 @@ if (class_exists('LeaveApplication')) {
 
             <?php if (hasPermission('system.settings') || $isSuperAdmin): ?>
                 <li class="nav-item">
-                    <a href="SystemSettings.php" class="nav-link <?php echo ($currentScript == 'SystemSettings.php') ? 'active' : ''; ?>">
+                    <a href="SystemSettings.php"
+                        class="nav-link <?php echo ($currentScript == 'SystemSettings.php') ? 'active' : ''; ?>">
                         <i class="bi bi-gear-fill"></i>
                         <span>System Settings</span>
                     </a>
                 </li>
             <?php endif; ?>
 
-            <li class="nav-header px-3 mt-3 mb-1 text-muted uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">ORGANIZATION & PROFILE</li>
+            <li class="nav-header px-3 mt-3 mb-1 text-muted uppercase small fw-bold"
+                style="font-size: 0.7rem; letter-spacing: 0.5px;">ORGANIZATION & PROFILE</li>
 
             <li class="nav-item">
-                <a href="HolidayCalendar.php" class="nav-link <?php echo ($currentScript == 'HolidayCalendar.php') ? 'active' : ''; ?>">
+                <a href="HolidayCalendar.php"
+                    class="nav-link <?php echo ($currentScript == 'HolidayCalendar.php') ? 'active' : ''; ?>">
                     <i class="bi bi-calendar-event-fill"></i>
                     <span>Holiday Calendar</span>
                 </a>
             </li>
 
             <li class="nav-item">
-                <a href="UserProfile.php" class="nav-link <?php echo ($currentScript == 'UserProfile.php') ? 'active' : ''; ?>">
+                <a href="UserProfile.php"
+                    class="nav-link <?php echo ($currentScript == 'UserProfile.php') ? 'active' : ''; ?>">
                     <i class="bi bi-person-badge-fill"></i>
                     <span>Admin Profile</span>
                 </a>
@@ -158,10 +175,12 @@ if (class_exists('LeaveApplication')) {
 
         <?php else: ?>
             <!-- REGULAR EMPLOYEE NAVIGATION -->
-            <li class="nav-header px-3 mb-1 text-muted uppercase small fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">EMPLOYEE PORTAL</li>
+            <li class="nav-header px-3 mb-1 text-muted uppercase small fw-bold"
+                style="font-size: 0.7rem; letter-spacing: 0.5px;">EMPLOYEE PORTAL</li>
 
             <li class="nav-item">
-                <a href="LeaveApplication.php" class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
+                <a href="LeaveApplication.php"
+                    class="nav-link <?php echo ($currentScript == 'LeaveApplication.php') ? 'active' : ''; ?>">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard</span>
                 </a>
@@ -175,28 +194,32 @@ if (class_exists('LeaveApplication')) {
             </li>
 
             <li class="nav-item">
-                <a href="Onboarding.php" class="nav-link <?php echo ($currentScript == 'Onboarding.php') ? 'active' : ''; ?>">
+                <a href="Onboarding.php"
+                    class="nav-link <?php echo ($currentScript == 'Onboarding.php') ? 'active' : ''; ?>">
                     <i class="bi bi-card-checklist"></i>
                     <span>Profile Onboarding</span>
                 </a>
             </li>
 
             <li class="nav-item">
-                <a href="LeaveLedger.php" class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
+                <a href="LeaveLedger.php"
+                    class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
                     <i class="bi bi-journal-text"></i>
                     <span>My Leave History</span>
                 </a>
             </li>
 
             <li class="nav-item">
-                <a href="HolidayCalendar.php" class="nav-link <?php echo ($currentScript == 'HolidayCalendar.php') ? 'active' : ''; ?>">
+                <a href="HolidayCalendar.php"
+                    class="nav-link <?php echo ($currentScript == 'HolidayCalendar.php') ? 'active' : ''; ?>">
                     <i class="bi bi-calendar-event-fill"></i>
                     <span>Holiday Calendar</span>
                 </a>
             </li>
 
             <li class="nav-item">
-                <a href="UserProfile.php" class="nav-link <?php echo ($currentScript == 'UserProfile.php') ? 'active' : ''; ?>">
+                <a href="UserProfile.php"
+                    class="nav-link <?php echo ($currentScript == 'UserProfile.php') ? 'active' : ''; ?>">
                     <i class="bi bi-person-badge-fill"></i>
                     <span>My Profile</span>
                 </a>
@@ -206,10 +229,12 @@ if (class_exists('LeaveApplication')) {
 
     <!-- Logout Footer inside Sidebar -->
     <div class="p-3 border-top border-secondary border-opacity-10">
-        <a href="../controller/LogoutController.php" class="nav-link text-danger d-flex align-items-center rounded-3 p-2">
+        <a href="../controller/LogoutController.php"
+            class="nav-link text-danger d-flex align-items-center rounded-3 p-2">
             <i class="bi bi-box-arrow-right me-2 fs-5"></i>
             <span>Sign Out</span>
         </a>
     </div>
 </aside>
-<div id="sidebar-mobile-overlay" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50" style="z-index: 1035;"></div>
+<div id="sidebar-mobile-overlay" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50"
+    style="z-index: 1035;"></div>

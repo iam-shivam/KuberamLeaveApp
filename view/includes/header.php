@@ -65,6 +65,12 @@ if (!isset($pageTitle)) {
         window.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: nextTheme } }));
     };
 
+    function toggleAppTheme() {
+        if (typeof window.toggleAppTheme === 'function') {
+            window.toggleAppTheme();
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
         if (document.body) {

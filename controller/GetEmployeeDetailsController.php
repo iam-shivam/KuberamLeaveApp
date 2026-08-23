@@ -7,6 +7,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once(__DIR__ . "/../model/DbOperationModel.php");
+require_once(__DIR__ . "/../model/LeaveCreditModel.php");
+
 if (!isset($_SESSION['officeUserName'])) {
     ob_clean();
     header('Content-Type: application/json');

@@ -39,7 +39,6 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     updateThemeIcon(initialTheme);
-  });
 
     // --- Sidebar Toggle ---
     const sidebar = document.getElementById('app-sidebar');

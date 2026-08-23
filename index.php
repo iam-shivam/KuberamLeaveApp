@@ -7,10 +7,10 @@ include("view/includes/header.php");
 
 <div class="auth-page position-relative">
     <!-- Theme Switcher Top Right -->
-    <div class="position-absolute top-0 end-0 p-4">
+    <div class="position-absolute top-0 end-0 p-3 p-md-4" style="z-index: 100;">
         <button id="theme-toggle-btn" type="button" onclick="toggleAppTheme()"
-            class="btn btn-outline-secondary border-secondary-subtle rounded-circle shadow-sm d-flex align-items-center justify-content-center p-2"
-            style="width: 44px; height: 44px; z-index: 10;" title="Switch Theme">
+            class="btn btn-light border rounded-circle shadow-sm d-flex align-items-center justify-content-center p-2"
+            style="width: 44px; height: 44px;" title="Switch Theme">
             <i class="bi bi-moon-stars-fill text-body-secondary fs-5"></i>
         </button>
     </div>

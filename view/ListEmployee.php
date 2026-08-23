@@ -283,13 +283,6 @@ function filterEmployeeTable() {
                     </div>
                 </div>
             </div>
-
-            <!-- Fallback Static Modals -->
-            <?php 
-            foreach ($employeesList as $empResult) {
-                include("includes/employee-details-modal.php");
-            }
-            ?>
         </main>
     </div>
 </div>
@@ -307,10 +300,13 @@ function viewEmployeeDetails(empCode) {
     document.getElementById('dynEmpBalancesContainer').innerHTML = '<div class="text-center py-3"><div class="spinner-border text-primary spinner-border-sm"></div><div class="small text-muted mt-1">Fetching Leave Allocations...</div></div>';
     
     fetch('../controller/GetEmployeeDetailsController.php?empCode=' + encodeURIComponent(empCode))
-        .then(function(res) { return res.json(); })
+        .then(function(res) { 
+            if (!res.ok) throw new Error('Network error ' + res.status);
+            return res.json(); 
+        })
         .then(function(data) {
-            if (!data.success) {
-                alert(data.message || 'Error fetching employee details.');
+            if (!data || !data.success) {
+                document.getElementById('dynEmpBalancesContainer').innerHTML = '<div class="text-danger small py-2">' + (data.message || 'Error fetching employee details.') + '</div>';
                 return;
             }
             var emp = data.employee;

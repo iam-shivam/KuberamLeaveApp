@@ -29,7 +29,7 @@ if (!isset($pageTitle)) {
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/bootstrap-icons.min.css">
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/modern-app.css">
     
-    <!-- Instant Theme Initializer & Global Theme Switcher Script -->
+    <!-- Instant Theme Initializer & Universal Global Theme Switcher Script -->
     <script>
     (function () {
         var storedTheme = localStorage.getItem('kuberam_theme_pref');
@@ -37,16 +37,18 @@ if (!isset($pageTitle)) {
         document.documentElement.setAttribute('data-bs-theme', theme);
     })();
 
-    function toggleAppTheme() {
+    window.toggleAppTheme = function() {
         var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
         var nextTheme = (current === 'dark') ? 'light' : 'dark';
         document.documentElement.setAttribute('data-bs-theme', nextTheme);
         if (document.body) {
             document.body.setAttribute('data-bs-theme', nextTheme);
         }
-        localStorage.setItem('kuberam_theme_pref', nextTheme);
-        
-        var btns = document.querySelectorAll('#theme-toggle-btn');
+        try {
+            localStorage.setItem('kuberam_theme_pref', nextTheme);
+        } catch (e) {}
+
+        var btns = document.querySelectorAll('#theme-toggle-btn, .theme-toggle-btn, [data-action="toggle-theme"]');
         btns.forEach(function(btn) {
             var icon = btn.querySelector('i');
             if (icon) {
@@ -59,14 +61,16 @@ if (!isset($pageTitle)) {
                 }
             }
         });
-    }
+
+        window.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: nextTheme } }));
+    };
 
     document.addEventListener('DOMContentLoaded', function() {
         var current = document.documentElement.getAttribute('data-bs-theme') || 'light';
         if (document.body) {
             document.body.setAttribute('data-bs-theme', current);
         }
-        var btns = document.querySelectorAll('#theme-toggle-btn');
+        var btns = document.querySelectorAll('#theme-toggle-btn, .theme-toggle-btn, [data-action="toggle-theme"]');
         btns.forEach(function(btn) {
             var icon = btn.querySelector('i');
             if (icon) {

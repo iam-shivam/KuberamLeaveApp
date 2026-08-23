@@ -41,12 +41,16 @@
     updateThemeIcon(initialTheme);
 
     document.addEventListener('click', function (e) {
-      const btn = e.target.closest('#theme-toggle-btn');
+      const btn = e.target.closest('#theme-toggle-btn, .theme-toggle-btn, [data-action="toggle-theme"]');
       if (btn) {
         e.preventDefault();
-        const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
-        const nextTheme = current === 'dark' ? 'light' : 'dark';
-        setTheme(nextTheme);
+        if (typeof window.toggleAppTheme === 'function') {
+          window.toggleAppTheme();
+        } else {
+          const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
+          const nextTheme = current === 'dark' ? 'light' : 'dark';
+          setTheme(nextTheme);
+        }
       }
     });
 

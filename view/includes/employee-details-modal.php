@@ -12,7 +12,7 @@ $dptName = $empResult['dptName'] ?? 'N/A';
 $desiName = $empResult['desiDesignationName'] ?? 'N/A';
 $email = $empResult['eEmailAddress'] ?? 'N/A';
 $phone = !empty($empResult['ePhoneNumberPersonal']) ? $empResult['ePhoneNumberPersonal'] : ($empResult['ePhoneNumberOffice'] ?? 'N/A');
-$joinDate = !empty($empResult['eJoiningDate']) ? date('M d, Y', strtotime($empResult['eJoiningDate'])) : 'N/A';
+$joinDate = !empty($empResult['eJoiningDate'] ?? null) ? date('M d, Y', strtotime($empResult['eJoiningDate'])) : 'N/A';
 $isVerified = intval($empResult['eEmployeeVerification'] ?? 0);
 $onboardingStatus = $empResult['onboarding_status'] ?? 'INCOMPLETE';
 

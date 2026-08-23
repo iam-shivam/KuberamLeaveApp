@@ -182,10 +182,6 @@ include("includes/header.php");
                                                 </button>
                                             </td>
                                         </tr>
-                                        <?php 
-                                        $appRow = $row;
-                                        include("includes/leave-details-modal.php");
-                                        ?>
                                     <?php } ?>
 
                                     <?php if ($rowCount == 0): ?>
@@ -203,6 +199,16 @@ include("includes/header.php");
                             </table>
                         </div>
                     </form>
+
+                    <!-- Leave Modals Rendered Outside Table DOM -->
+                    <?php 
+                    if (!empty($applicationsList)) {
+                        foreach ($applicationsList as $row) {
+                            $appRow = $row;
+                            include("includes/leave-details-modal.php");
+                        }
+                    }
+                    ?>
                 </div>
             </div>
         </main>

@@ -463,46 +463,57 @@ if ($isSuperAdmin) {
                                                 </button>
                                             </td>
                                         </tr>
-                                        <?php 
-                                        $appRow = $row;
-                                        include("includes/leave-details-modal.php");
-                                        ?>
-
-                                        <!-- Cancel Modal -->
-                                        <?php if (in_array($isAppr, [0, 1]) && $isRecom !== -1): ?>
-                                            <div class="modal fade" id="cancelModal<?php echo $lId; ?>" tabindex="-1">
-                                                <div class="modal-dialog modal-dialog-centered">
-                                                    <div class="modal-content rounded-4 border-0 shadow">
-                                                        <form action="../controller/LeaveApplicationController.php" method="POST">
-                                                            <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
-                                                            <input type="hidden" name="btnCancelLeave" value="<?php echo $lId; ?>">
-                                                            <div class="modal-header border-0 pb-0">
-                                                                <h5 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>Cancel Leave Request #<?php echo $lId; ?></h5>
-                                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                                            </div>
-                                                            <div class="modal-body p-4">
-                                                                <p class="mb-3 text-dark">Are you sure you want to cancel this leave application? <?php echo ($isAppr === 1) ? '<br><strong class="text-success">Note:</strong> Since this request was approved, your deducted balance will be automatically restored.' : ''; ?></p>
-                                                                <div class="mb-3">
-                                                                    <label class="form-label fw-semibold">Reason for Cancellation <span class="text-danger">*</span></label>
-                                                                    <textarea class="form-control" name="cancel_reason" rows="3" placeholder="Provide cancellation reason..." required></textarea>
-                                                                </div>
-                                                            </div>
-                                                            <div class="modal-footer border-0 pt-0">
-                                                                <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Keep Application</button>
-                                                                <button type="submit" class="btn btn-danger rounded-3 px-4">Confirm Cancellation</button>
-                                                            </div>
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        <?php endif; ?>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
                             </tbody>
                         </table>
                     </div>
                 </div>
-            </div>            <!-- Simplified Seek Leave Modal (Employees Only) -->
+            </div>
+
+            <!-- Modals Rendered Outside Table DOM -->
+            <?php 
+            if (!empty($myLeavesList)):
+                foreach ($myLeavesList as $row):
+                    $appRow = $row;
+                    $lId = $row['lId'];
+                    $isAppr = intval($row['lIsApproved']);
+                    $isRecom = intval($row['lIsRecomanded']);
+                    include("includes/leave-details-modal.php");
+                    
+                    if (in_array($isAppr, [0, 1]) && $isRecom !== -1): ?>
+                        <!-- Cancel Modal -->
+                        <div class="modal fade" id="cancelModal<?php echo $lId; ?>" tabindex="-1">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content rounded-4 border-0 shadow">
+                                    <form action="../controller/LeaveApplicationController.php" method="POST">
+                                        <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
+                                        <input type="hidden" name="btnCancelLeave" value="<?php echo $lId; ?>">
+                                        <div class="modal-header border-0 pb-0">
+                                            <h5 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>Cancel Leave Request #<?php echo $lId; ?></h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body p-4">
+                                            <p class="mb-3 text-dark">Are you sure you want to cancel this leave application? <?php echo ($isAppr === 1) ? '<br><strong class="text-success">Note:</strong> Since this request was approved, your deducted balance will be automatically restored.' : ''; ?></p>
+                                            <div class="mb-3">
+                                                <label class="form-label fw-semibold">Reason for Cancellation <span class="text-danger">*</span></label>
+                                                <textarea class="form-control" name="cancel_reason" rows="3" placeholder="Provide cancellation reason..." required></textarea>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer border-0 pt-0">
+                                            <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Keep Application</button>
+                                            <button type="submit" class="btn btn-danger rounded-3 px-4">Confirm Cancellation</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif;
+                endforeach;
+            endif;
+            ?>
+
+            <!-- Simplified Seek Leave Modal (Employees Only) -->
             <?php if (!$isAdmin): ?>
             <div class="modal fade" id="seekLeaveModal" tabindex="-1">
                 <div class="modal-dialog modal-dialog-centered">

@@ -160,7 +160,9 @@ function filterEmployeeTable() {
                                         <?php endif; ?>
                                     </td>
                                     <td class="pe-4 text-end">
-                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#employeeModal_<?php echo $empResult['eId']; ?>">
+                                        <button type="button" class="btn btn-sm btn-outline-primary rounded-3" 
+                                                onclick="viewEmployeeDetails('<?php echo htmlspecialchars($empResult['eEmployeeCodeNumber']); ?>')" 
+                                                data-bs-toggle="modal" data-bs-target="#dynamicEmployeeModal">
                                             <i class="bi bi-eye me-1"></i> View
                                         </button>
                                     </td>
@@ -183,7 +185,106 @@ function filterEmployeeTable() {
                 </div>
             </div>
 
-            <!-- Employee Modals Rendered Outside Table DOM -->
+            <!-- Single Dynamic Employee Profile Modal (API Driven) -->
+            <div class="modal fade" id="dynamicEmployeeModal" tabindex="-1" aria-labelledby="dynamicEmployeeModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered modal-lg">
+                    <div class="modal-content rounded-4 border-0 shadow">
+                        <div class="modal-header border-0 pb-0">
+                            <h5 class="modal-title fw-bold" id="dynamicEmployeeModalLabel">
+                                <i class="bi bi-person-vcard me-2 text-primary"></i>Employee Profile — <span id="dynEmpNameHeader">Loading...</span>
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+
+                        <div class="modal-body p-4">
+                            <!-- Nav Tabs -->
+                            <ul class="nav nav-tabs border-bottom mb-3" id="dynEmpTabs" role="tablist">
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link active font-heading fw-semibold" id="dyn-overview-tab" data-bs-toggle="tab" data-bs-target="#dyn-overview" type="button" role="tab">Overview</button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link font-heading fw-semibold" id="dyn-leave-tab" data-bs-toggle="tab" data-bs-target="#dyn-leave" type="button" role="tab">Leave Quotas</button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link font-heading fw-semibold" id="dyn-docs-tab" data-bs-toggle="tab" data-bs-target="#dyn-docs" type="button" role="tab">Documents</button>
+                                </li>
+                            </ul>
+
+                            <div class="tab-content" id="dynEmpTabContent">
+                                <!-- 1. Overview Tab -->
+                                <div class="tab-pane fade show active" id="dyn-overview" role="tabpanel">
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <div class="p-3 bg-light rounded-3">
+                                                <small class="text-muted d-block fw-semibold uppercase" style="font-size: 0.75rem;">Employee Identity</small>
+                                                <div class="fw-bold text-dark fs-6 mt-1" id="dynEmpFullName">...</div>
+                                                <div class="text-primary font-monospace fw-bold">Code: <span id="dynEmpCode">...</span></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="p-3 bg-light rounded-3">
+                                                <small class="text-muted d-block fw-semibold uppercase" style="font-size: 0.75rem;">Organization Role</small>
+                                                <div class="fw-semibold text-dark mt-1" id="dynEmpDpt">...</div>
+                                                <small class="text-muted" id="dynEmpDesi">...</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="p-3 border rounded-3">
+                                                <small class="text-muted d-block fw-semibold uppercase" style="font-size: 0.75rem;">Contact Email</small>
+                                                <div class="text-dark font-monospace mt-1" id="dynEmpEmail">...</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="p-3 border rounded-3">
+                                                <small class="text-muted d-block fw-semibold uppercase" style="font-size: 0.75rem;">Contact Phone</small>
+                                                <div class="text-dark font-monospace mt-1" id="dynEmpPhone">...</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12">
+                                            <div class="p-3 border rounded-3">
+                                                <small class="text-muted d-block fw-semibold uppercase mb-1" style="font-size: 0.75rem;">Account & Onboarding Status</small>
+                                                <div id="dynEmpStatusBadge" class="d-flex align-items-center gap-2 mt-1">
+                                                    <span class="spinner-border spinner-border-sm text-primary"></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 2. Leave Quotas Tab -->
+                                <div class="tab-pane fade" id="dyn-leave" role="tabpanel">
+                                    <div class="p-3 bg-light rounded-3 mb-3">
+                                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-wallet2 me-1"></i>Configured Allocations</h6>
+                                        <div id="dynEmpBalancesContainer">
+                                            <div class="text-center py-3">
+                                                <div class="spinner-border text-primary spinner-border-sm"></div>
+                                                <div class="small text-muted mt-1">Fetching Leave Allocations...</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 3. Documents Tab -->
+                                <div class="tab-pane fade" id="dyn-docs" role="tabpanel">
+                                    <div class="p-3 border rounded-3">
+                                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-folder-check me-1"></i>Uploaded Onboarding Documents</h6>
+                                        <small class="text-muted d-block mb-3">Aadhaar Card, Bank Passbook, and HR Verification Documents.</small>
+                                        <a href="#" id="dynEmpDocsLink" class="btn btn-sm btn-outline-primary rounded-pill">
+                                            <i class="bi bi-shield-check me-1"></i>View Verified Employee Documents
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="modal-footer border-0 pt-0">
+                            <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fallback Static Modals -->
             <?php 
             foreach ($employeesList as $empResult) {
                 include("includes/employee-details-modal.php");
@@ -192,5 +293,69 @@ function filterEmployeeTable() {
         </main>
     </div>
 </div>
+
+<script>
+function viewEmployeeDetails(empCode) {
+    document.getElementById('dynEmpNameHeader').textContent = 'Loading Profile...';
+    document.getElementById('dynEmpFullName').textContent = 'Loading...';
+    document.getElementById('dynEmpCode').textContent = empCode;
+    document.getElementById('dynEmpDpt').textContent = '...';
+    document.getElementById('dynEmpDesi').textContent = '...';
+    document.getElementById('dynEmpEmail').textContent = '...';
+    document.getElementById('dynEmpPhone').textContent = '...';
+    document.getElementById('dynEmpStatusBadge').innerHTML = '<span class="spinner-border spinner-border-sm text-primary"></span>';
+    document.getElementById('dynEmpBalancesContainer').innerHTML = '<div class="text-center py-3"><div class="spinner-border text-primary spinner-border-sm"></div><div class="small text-muted mt-1">Fetching Leave Allocations...</div></div>';
+    
+    fetch('../controller/GetEmployeeDetailsController.php?empCode=' + encodeURIComponent(empCode))
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (!data.success) {
+                alert(data.message || 'Error fetching employee details.');
+                return;
+            }
+            var emp = data.employee;
+            document.getElementById('dynEmpNameHeader').textContent = emp.fullName;
+            document.getElementById('dynEmpFullName').textContent = emp.fullName;
+            document.getElementById('dynEmpCode').textContent = emp.eEmployeeCodeNumber;
+            document.getElementById('dynEmpDpt').textContent = emp.dptName;
+            document.getElementById('dynEmpDesi').textContent = emp.desiDesignationName;
+            document.getElementById('dynEmpEmail').textContent = emp.email;
+            document.getElementById('dynEmpPhone').textContent = emp.phone;
+            
+            var statusHtml = (emp.eEmployeeVerification === 1) ? '<span class="badge bg-success rounded-pill px-3 py-1 me-1">Active</span>' : '<span class="badge bg-warning text-dark rounded-pill px-3 py-1 me-1">Pending</span>';
+            if (emp.onboarding_status === 'COMPLETED') {
+                statusHtml += '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">Onboarded</span>';
+            } else {
+                statusHtml += '<span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-2 py-1">Incomplete Profile</span>';
+            }
+            document.getElementById('dynEmpStatusBadge').innerHTML = statusHtml;
+            
+            var docsLink = document.getElementById('dynEmpDocsLink');
+            if (docsLink) {
+                docsLink.href = 'EmployeeDocuments.php?emp=' + encodeURIComponent(emp.eEmployeeCodeNumber);
+            }
+            
+            var balances = data.balances;
+            if (!balances || balances.length === 0) {
+                document.getElementById('dynEmpBalancesContainer').innerHTML = '<div class="text-muted small py-2">No active leave allocations found for this employee.</div>';
+            } else {
+                var html = '<div class="table-responsive"><table class="table table-sm table-borderless align-middle mb-0">';
+                html += '<thead class="text-muted small"><tr><th>Leave Category</th><th>Total Credited</th><th>Used</th><th>Available Balance</th></tr></thead><tbody>';
+                balances.forEach(function(b) {
+                    html += '<tr><td><span class="badge bg-secondary me-1">' + b.leave_code + '</span><strong>' + b.leave_name + '</strong></td>' +
+                            '<td>' + b.total_credited + ' Days</td>' +
+                            '<td>' + b.used_days + ' Days</td>' +
+                            '<td><strong class="text-success">' + b.available_balance + ' Days</strong></td></tr>';
+                });
+                html += '</tbody></table></div>';
+                document.getElementById('dynEmpBalancesContainer').innerHTML = html;
+            }
+        })
+        .catch(function(err) {
+            console.error(err);
+            document.getElementById('dynEmpBalancesContainer').innerHTML = '<div class="text-danger small py-2">Failed to load leave quotas.</div>';
+        });
+}
+</script>
 
 <?php include("includes/footer.php"); ?>

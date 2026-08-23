@@ -77,6 +77,33 @@ class LeaveCreditModel extends DbOperation
     }
 
     /**
+     * Get all leave balances summary for an employee across active leave types
+     */
+    public function getAllEmployeeBalances($empCode)
+    {
+        $conn = $this->getConnection();
+        $safeEmp = mysqli_real_escape_string($conn, $empCode);
+
+        // Fetch active leave types
+        $ltSql = "SELECT `id`, `leave_name`, `leave_code` FROM `leave_types` WHERE `is_active` = 1 ORDER BY `id` ASC";
+        $ltRes = mysqli_query($conn, $ltSql);
+        
+        $results = [];
+        if ($ltRes) {
+            while ($lt = mysqli_fetch_assoc($ltRes)) {
+                $typeId = intval($lt['id']);
+                $summary = $this->getBalanceSummary($empCode, $typeId);
+                $results[] = array_merge([
+                    'leave_type_id' => $typeId,
+                    'leave_name' => $lt['leave_name'],
+                    'leave_code' => $lt['leave_code']
+                ], $summary);
+            }
+        }
+        return $results;
+    }
+
+    /**
      * Check if an employee has an existing overlapping leave request
      */
     public function checkOverlappingLeave($empCode, $fromDateStr, $toDateStr, $excludeAppId = 0)

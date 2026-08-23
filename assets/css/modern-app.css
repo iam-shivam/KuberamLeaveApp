@@ -63,8 +63,16 @@
 }
 
 [data-bs-theme="dark"] .bg-light,
-[data-bs-theme="dark"] .bg-white {
-  background-color: var(--app-surface) !important;
+[data-bs-theme="dark"] .bg-white,
+[data-bs-theme="dark"] .btn-light {
+  background-color: var(--app-surface-hover) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
+}
+
+[data-bs-theme="dark"] .bg-body-tertiary,
+[data-bs-theme="dark"] .bg-secondary-subtle {
+  background-color: var(--app-surface-hover) !important;
   color: var(--app-text) !important;
 }
 
@@ -82,6 +90,13 @@
   background-color: var(--app-surface) !important;
   border-color: var(--app-border) !important;
   color: var(--app-text) !important;
+}
+
+[data-bs-theme="dark"] .table:not(.table-primary) td,
+[data-bs-theme="dark"] .table:not(.table-primary) th {
+  background-color: var(--app-surface) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
 }
 
 /* Global Reset & Typography */

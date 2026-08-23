@@ -91,7 +91,7 @@
 			$objDbOperation = new DbOperation();
 			$this->check=0;
 			
-			$columnsName = "emp.eEmpType,emp.eId,emp.eDptId,emp.eEmployeeVerification,emp.eEmployeeCodeNumber,emp.eFirstName,emp.eLastName,IFNULL(dpt.dptName, 'Management / Unassigned') AS dptName,IFNULL(desi.desiDesignationName, 'Administrator / Executive') AS desiDesignationName,emp.onboarding_status,emp.eEmailAddress,emp.ePhoneNumberPersonal,emp.ePhoneNumberOffice,emp.eJoiningDate";
+			$columnsName = "emp.eEmpType,emp.eId,emp.eDptId,emp.eEmployeeVerification,emp.eEmployeeCodeNumber,emp.eFirstName,emp.eLastName,IFNULL(dpt.dptName, 'Management / Unassigned') AS dptName,IFNULL(desi.desiDesignationName, 'Administrator / Executive') AS desiDesignationName,emp.onboarding_status,emp.eEmailAddress,emp.ePhoneNumberPersonal,emp.ePhoneNumberOffice";
 			//database column name
 			$tablesName = "employeeinfo emp LEFT JOIN employeedepartment dpt ON emp.eDptId = dpt.dptId LEFT JOIN employeedesignation desi ON emp.eDesignationId = desi.desiId";
 			//database table name

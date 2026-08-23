@@ -21,10 +21,10 @@ $groupedPermissions = $rbac->getAllPermissionsGrouped();
 $adminRolePerms = $rbac->getRolePermissionIds(2); // ADMIN default permissions
 
 $deptObj = new Department();
-$departments = $deptObj->getAllDepartmentInfo();
+$departments = $deptObj->getAllDpt(" ASC");
 
 $desiObj = new Designation();
-$designations = $desiObj->getAllDesignationInfo();
+$designations = $desiObj->getAllDesi();
 
 // Fetch existing Admins
 $conn = $rbac->getConnection();

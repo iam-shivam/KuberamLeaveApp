@@ -12,6 +12,16 @@ if (isset($_POST['btnSubmit']))
     if ($objLogin->officeUserIsFound)
     {
         $_SESSION['last_activity'] = time();
+
+        // Determine if identity proof is pending (Passport / PAN / Driving License / Voter ID / Aadhaar)
+        require_once(__DIR__ . "/../model/OnboardingModel.php");
+        $onboardingModel = new OnboardingModel();
+        $identityDocsRes = $onboardingModel->getEmployeeDocuments($_SESSION['officeUserCode'], 'IDENTITY_PROOF');
+        $aadhaarDocsRes = $onboardingModel->getEmployeeDocuments($_SESSION['officeUserCode'], 'AADHAAR');
+        $hasIdProof = ($identityDocsRes && mysqli_num_rows($identityDocsRes) > 0);
+        $hasAadhaar = ($aadhaarDocsRes && mysqli_num_rows($aadhaarDocsRes) > 0);
+        $_SESSION['pendingIdentityDocs'] = ($hasIdProof || $hasAadhaar) ? false : true;
+
         if (isset($_SESSION['requirePasswordChange']) && $_SESSION['requirePasswordChange'] == 1) {
             header("Location: ../view/changePassword.php");
             exit();

@@ -32,35 +32,6 @@ class Mailer
         $this->mailer = Swift_Mailer::newInstance($this->transport);
     }
 
-    public function sendMessage($mailTo, $password)
-    {
-        try {
-            include_once(__DIR__ . "/SystemSettingModel.php");
-            $objSetting = new SystemSetting();
-            $emailEnabled = ($objSetting->getSetting('email_notifications_enabled', '1') == '1');
-            if (!$emailEnabled) {
-                return false;
-            }
-
-            if (!$this->mailer) {
-                $this->initMailer();
-            }
-            $fromEmail = $objSetting->getSetting('from_email', defined('FROM_EMAIL') ? FROM_EMAIL : 'kuberaminfotech@gmail.com');
-            $fromName = $objSetting->getSetting('from_name', defined('FROM_NAME') ? FROM_NAME : 'Kuberam Infotech HR');
-
-            $message = Swift_Message::newInstance('Recovered Password')
-                ->setFrom(array($fromEmail => $fromName))
-                ->setTo(array($mailTo => "Forgot Password"))
-                ->setBody('Here is your recovered portal password: ' . $password);
-
-            $result = $this->mailer->send($message);
-            return $result;
-        } catch (Exception $e) {
-            $this->logEmailFallback($mailTo, 'Recovered Password', 'Here is your recovered portal password: ' . $password, $e->getMessage());
-            return false;
-        }
-    }
-
     public function sendWelcomeEmail($mailTo, $empName, $empCode, $tempPassword)
     {
         include_once(__DIR__ . "/SystemSettingModel.php");
@@ -125,7 +96,7 @@ class Mailer
             $result = $this->mailer->send($message);
             return $result;
         } catch (Exception $e) {
-            $this->logEmailFallback($mailTo, 'Welcome to Kuberam Infotech', "Employee ID: $empCode | Temp Password: $tempPassword | Login URL: $loginUrl", $e->getMessage());
+            $this->logEmailFailure('WELCOME_EMAIL', get_class($e));
             return false;
         }
     }
@@ -193,19 +164,21 @@ class Mailer
 
             return $this->mailer->send($message);
         } catch (Exception $e) {
-            $this->logEmailFallback($hrEmail, "Employee Document Submission - $empName", "Employee Code: $empCode Onboarding Completed", $e->getMessage());
+            $this->logEmailFailure('ONBOARDING_NOTIFICATION', get_class($e));
             return false;
         }
     }
 
-    private function logEmailFallback($recipient, $subject, $details, $errorMsg)
+    private function logEmailFailure($event, $errorType)
     {
         $logDir = __DIR__ . '/../logs';
         if (!file_exists($logDir)) {
-            @mkdir($logDir, 0777, true);
+            @mkdir($logDir, 0750, true);
         }
         $logFile = $logDir . '/email_dispatch.log';
-        $entry = "[" . date('Y-m-d H:i:s') . "] TO: $recipient | SUBJECT: $subject | DETAILS: $details | SMTP ERROR: $errorMsg\n";
-        @file_put_contents($logFile, $entry, FILE_APPEND);
+        $safeEvent = preg_replace('/[^A-Z0-9_\-]/i', '', $event);
+        $safeErrorType = preg_replace('/[^A-Z0-9_\\\\\-]/i', '', $errorType);
+        $entry = '[' . date('Y-m-d H:i:s') . "] EVENT: {$safeEvent} | ERROR_TYPE: {$safeErrorType}\n";
+        @file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX);
     }
 }

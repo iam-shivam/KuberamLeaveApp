@@ -8,10 +8,76 @@ require_once(__DIR__ . "/../model/LeaveApplicationModel.php");
 require_once(__DIR__ . "/../model/LeaveCreditModel.php");
 require_once(__DIR__ . "/../model/HolidayModel.php");
 require_once(__DIR__ . "/../model/NotificationModel.php");
+require_once(__DIR__ . "/../model/LeaveTypeModel.php");
+require_once(__DIR__ . "/../model/LeaveDecisionService.php");
+require_once(__DIR__ . "/../model/LeaveSubmissionService.php");
 
-// Enforce base authentication and CSRF protection
 checkAuthenticated();
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Allow: POST');
+    http_response_code(405);
+    die('Method Not Allowed.');
+}
+
 verifyCsrfToken();
+
+function leaveActionError($statusCode, $message)
+{
+    http_response_code($statusCode);
+    header('Cache-Control: no-store');
+    die($message);
+}
+
+function leaveActionId($fieldName)
+{
+    $rawValue = $_POST[$fieldName] ?? null;
+    if (!is_string($rawValue) && !is_int($rawValue)) {
+        leaveActionError(400, 'A valid leave application identifier is required.');
+    }
+
+    $validatedId = filter_var($rawValue, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1],
+    ]);
+    if ($validatedId === false) {
+        leaveActionError(400, 'A valid leave application identifier is required.');
+    }
+
+    return intval($validatedId);
+}
+
+function clearLeaveApplicationDraft($removeDocument = false)
+{
+    $documentPath = $_SESSION['livDocumentPath'] ?? '';
+    if ($removeDocument && $documentPath !== '') {
+        $baseDirectory = realpath(__DIR__ . '/../uploads/leave_documents');
+        $documentFile = realpath(__DIR__ . '/../' . $documentPath);
+        if ($baseDirectory && $documentFile && strpos($documentFile, $baseDirectory . DIRECTORY_SEPARATOR) === 0 && is_file($documentFile)) {
+            unlink($documentFile);
+        }
+    }
+
+    foreach ([
+        'livAltEmpCode', 'livEmplivType', 'livReason', 'livEmplivFrom', 'livEmplivTo',
+        'livAddress', 'livDocumentPath', 'LeaveDays', 'checkLeave', 'leaveFormOld',
+        'leaveSubmissionKey'
+    ] as $sessionKey) {
+        unset($_SESSION[$sessionKey]);
+    }
+}
+
+function isValidLeaveDate($dateValue)
+{
+    $date = DateTime::createFromFormat('!Y-m-d', $dateValue);
+    return $date && $date->format('Y-m-d') === $dateValue;
+}
+
+if (isset($_POST['btnDiscardLeaveDraft'])) {
+    clearLeaveApplicationDraft(true);
+    $_SESSION['appSuccess'] = 'Your draft leave application was discarded.';
+    header("Location: ../view/LeaveApplication.php#apply-leave");
+    exit();
+}
 
 // 1. Initial Review Step (btnSubmit)
 if (isset($_POST['btnSubmit']))
@@ -32,10 +98,25 @@ if (isset($_POST['btnSubmit']))
     $livEmplivTo = isset($_POST["livEmplivTo"]) ? trim($_POST["livEmplivTo"]) : '';
     $livAddress = isset($_POST["livAddress"]) ? trim($_POST["livAddress"]) : '';
 
+    $_SESSION['leaveFormOld'] = [
+        'livAltEmpCode' => $livAltEmpCode,
+        'livEmplivType' => $livEmplivType,
+        'livReason' => $livReason,
+        'livEmplivFrom' => $livEmplivFrom,
+        'livEmplivTo' => $livEmplivTo,
+        'livAddress' => $livAddress
+    ];
+
     // Validate dates
-    if (empty($livEmplivFrom) || empty($livEmplivTo) || strtotime($livEmplivFrom) > strtotime($livEmplivTo)) {
+    if (!isValidLeaveDate($livEmplivFrom) || !isValidLeaveDate($livEmplivTo) || strtotime($livEmplivFrom) > strtotime($livEmplivTo)) {
         $_SESSION['appError'] = "Invalid leave date range selected. End date must be on or after start date.";
-        header("Location: ../view/LeaveApplication.php");
+        header("Location: ../view/LeaveApplication.php#apply-leave");
+        exit();
+    }
+
+    if ($livReason === '' || strlen($livReason) > 1000) {
+        $_SESSION['appError'] = "Please provide a leave reason of no more than 1000 characters.";
+        header("Location: ../view/LeaveApplication.php#apply-leave");
         exit();
     }
 
@@ -67,9 +148,24 @@ if (isset($_POST['btnSubmit']))
         exit();
     }
 
-    // Check Leave Type Document Requirement
     $objType = new LeaveTypeModel();
+    $allocatedTypes = $objType->getAllocatedLeaveTypesForEmployee($empCode);
+    $allocatedTypeIds = array_map('intval', array_column($allocatedTypes, 'id'));
+    if ($livEmplivType <= 0 || !in_array($livEmplivType, $allocatedTypeIds, true)) {
+        $_SESSION['appError'] = "The selected leave type is not currently allocated to your account.";
+        header("Location: ../view/LeaveApplication.php#apply-leave");
+        exit();
+    }
+
     $ltInfo = $objType->getLeaveTypeById($livEmplivType);
+    $summary = $objCredit->getBalanceSummary($empCode, $livEmplivType);
+    if ($netDays > $summary['available_balance']) {
+        $leaveName = $ltInfo ? $ltInfo['leave_name'] : 'Leave';
+        $_SESSION['appError'] = "Insufficient available balance! You requested $netDays days of $leaveName, but only have " . number_format($summary['available_balance'], 1) . " days available (Reserved: " . number_format($summary['reserved_balance'], 1) . " days).";
+        header("Location: ../view/LeaveApplication.php#apply-leave");
+        exit();
+    }
+
     $docPath = null;
 
     if ($ltInfo && !empty($ltInfo['requires_document'])) {
@@ -120,16 +216,6 @@ if (isset($_POST['btnSubmit']))
         }
     }
 
-    // Available Balance Validation
-    $summary = $objCredit->getBalanceSummary($empCode, $livEmplivType);
-    if ($netDays > $summary['available_balance']) {
-        $leaveName = $ltInfo ? $ltInfo['leave_name'] : 'Leave';
-        $_SESSION['appError'] = "Insufficient available balance! You requested $netDays days of $leaveName, but only have " . number_format($summary['available_balance'], 1) . " days available (Reserved: " . number_format($summary['reserved_balance'], 1) . " days).";
-        header("Location: ../view/LeaveApplication.php");
-        exit();
-    }
-
-    // Store in session for final confirmation step
     $_SESSION['livAltEmpCode'] = $livAltEmpCode;
     $_SESSION['livEmplivType'] = $livEmplivType;
     $_SESSION['livReason'] = $livReason;
@@ -139,140 +225,125 @@ if (isset($_POST['btnSubmit']))
     $_SESSION['livDocumentPath'] = $docPath;
     $_SESSION['LeaveDays'] = $netDays;
     $_SESSION['checkLeave'] = 1;
+    $_SESSION['leaveSubmissionKey'] = bin2hex(random_bytes(32));
+    unset($_SESSION['leaveFormOld']);
 
-    header("Location: ../view/LeaveApplication.php");
+    header("Location: ../view/LeaveApplication.php#leave-review");
     exit();
 }
 
 // 2. Final Submission Step (btnFinalSubmit)
 if (isset($_POST['btnFinalSubmit']))
 {
-    $livEmpCode = $_SESSION['officeUserCode']; // Secure IDOR: Force user code from session
-    $livDate = date("Y-m-d");
-    $livLeaveId = isset($_POST["livType"]) ? intval($_POST["livType"]) : 1;
-    $livEmpAddress = isset($_POST["livEmpAddress"]) ? trim($_POST["livEmpAddress"]) : '';
-    $livEmpFrom = isset($_POST["livEmpFrom"]) ? trim($_POST["livEmpFrom"]) : '';
-    $livEmpTo = isset($_POST["livEmpTo"]) ? trim($_POST["livEmpTo"]) : '';
-    $livEmpReason = isset($_POST["livEmpReason"]) ? trim($_POST["livEmpReason"]) : '';
-    $livAltEmpCode = isset($_POST["livAltEmployeeCode"]) ? trim($_POST["livAltEmployeeCode"]) : '';
-    $livDocPath = isset($_SESSION['livDocumentPath']) ? $_SESSION['livDocumentPath'] : null;
-
-    // Re-verify overlapping dates & net days
-    $objCredit = new LeaveCreditModel();
-    $conflict = $objCredit->checkOverlappingLeave($livEmpCode, $livEmpFrom, $livEmpTo);
-    if ($conflict) {
-        $_SESSION['appError'] = "Conflicting leave application exists for selected period.";
-        header("Location: ../view/LeaveApplication.php");
-        exit();
-    }
-
-    $objHoliday = new HolidayModel();
-    $netDays = $objHoliday->calculateNetLeaveDays($livEmpFrom, $livEmpTo);
-    $summary = $objCredit->getBalanceSummary($livEmpCode, $livLeaveId);
-
-    if ($netDays > $summary['available_balance']) {
-        $_SESSION['appError'] = "Insufficient available leave balance.";
-        header("Location: ../view/LeaveApplication.php");
-        exit();
-    }
-
-    $livTotalLeaveDays = $netDays;
-    $livTotalLeaveDaysRemain = max(0, intval($summary['available_balance'] - $netDays));
-    $livIsApproved = 0;
-    $livIsRecomanded = 0;
-
-    $objLeaveApplication = new LeaveApplication();
-    $objLeaveApplication->applyForLeave(
-        $livEmpCode, $livDate, $livLeaveId, $livEmpAddress, $livEmpFrom, $livEmpTo,
-        $livTotalLeaveDays, $livTotalLeaveDaysRemain, $livEmpReason, $livAltEmpCode,
-        $livIsApproved, $livIsRecomanded, $livDocPath
-    );
-
-    if ($objLeaveApplication->CreatedOrNot) {
-        $result = $objLeaveApplication->empLastApplicationId($livEmpCode);
-        $newAppId = 0;
-        if ($result && ($row = mysqli_fetch_array($result))) {
-            $newAppId = intval($row['lID']);
-            $_SESSION['livApplicationId'] = $newAppId;
+    $postedSubmissionKey = isset($_POST['submission_key']) && is_string($_POST['submission_key'])
+        ? strtolower(trim($_POST['submission_key']))
+        : '';
+    if (empty($_SESSION['checkLeave'])) {
+        $lastSubmission = $_SESSION['lastLeaveSubmission'] ?? null;
+        if ($postedSubmissionKey !== ''
+            && is_array($lastSubmission)
+            && isset($lastSubmission['key'], $lastSubmission['message'])
+            && is_string($lastSubmission['key'])
+            && hash_equals($lastSubmission['key'], $postedSubmissionKey)) {
+            $_SESSION['appSuccess'] = (string) $lastSubmission['message'];
+            header("Location: ../view/LeaveApplication.php");
+            exit();
         }
-
-        // Notify Admin of new leave application submission
-        $objNotif = new NotificationModel();
-        $objType = new LeaveTypeModel();
-        $lt = $objType->getLeaveTypeById($livLeaveId);
-        $leaveName = $lt ? $lt['leave_name'] : 'Leave';
-        $objNotif->createNotification(
-            'ADMIN', 'LEAVE_SUBMITTED', $newAppId,
-            "New Leave Request Submitted",
-            "Employee $livEmpCode requested $livTotalLeaveDays days of $leaveName from $livEmpFrom to $livEmpTo."
-        );
-
-        unset($_SESSION['checkLeave']);
-        unset($_SESSION['livApplicationId']);
-        unset($_SESSION['livDocumentPath']);
-        $_SESSION['appSuccess'] = "Your leave application for $livTotalLeaveDays day(s) of $leaveName ($livEmpFrom to $livEmpTo) has been submitted successfully and is pending review.";
-        header("Location: ../view/LeaveApplication.php");
-        exit();
-    } else {
-        $_SESSION['appError'] = "Failed to submit leave application. Please try again.";
-        header("Location: ../view/LeaveApplication.php");
+        $_SESSION['appError'] = "Your leave draft has expired. Please review and submit the form again.";
+        header("Location: ../view/LeaveApplication.php#apply-leave");
         exit();
     }
+
+    $livEmpCode = $_SESSION['officeUserCode'];
+    $livLeaveId = intval($_SESSION['livEmplivType'] ?? 0);
+    $livEmpAddress = trim($_SESSION['livAddress'] ?? '');
+    $livEmpFrom = trim($_SESSION['livEmplivFrom'] ?? '');
+    $livEmpTo = trim($_SESSION['livEmplivTo'] ?? '');
+    $livEmpReason = trim($_SESSION['livReason'] ?? '');
+    $livAltEmpCode = trim($_SESSION['livAltEmpCode'] ?? '');
+    $livDocPath = $_SESSION['livDocumentPath'] ?? null;
+    $submissionKey = trim($_SESSION['leaveSubmissionKey'] ?? '');
+    if ($postedSubmissionKey !== '' && !hash_equals($submissionKey, $postedSubmissionKey)) {
+        $_SESSION['appError'] = "Your leave draft submission key is invalid. Please review the request again.";
+        header("Location: ../view/LeaveApplication.php#leave-review");
+        exit();
+    }
+
+    if ($livLeaveId <= 0 || !isValidLeaveDate($livEmpFrom) || !isValidLeaveDate($livEmpTo) || $livEmpReason === '' || strlen($livEmpReason) > 1000 || strtotime($livEmpFrom) > strtotime($livEmpTo) || !preg_match('/\A[a-f0-9]{64}\z/', $submissionKey)) {
+        $_SESSION['appError'] = "Your leave draft is incomplete or invalid. Please discard it and submit a new request.";
+        header("Location: ../view/LeaveApplication.php#leave-review");
+        exit();
+    }
+
+    $objType = new LeaveTypeModel();
+    $allocatedTypes = $objType->getAllocatedLeaveTypesForEmployee($livEmpCode);
+    $allocatedTypeIds = array_map('intval', array_column($allocatedTypes, 'id'));
+    $lt = $objType->getLeaveTypeById($livLeaveId);
+    if (!$lt || !in_array($livLeaveId, $allocatedTypeIds, true)) {
+        $_SESSION['appError'] = "This leave type is no longer available for your account. Please discard the draft and start again.";
+        header("Location: ../view/LeaveApplication.php#leave-review");
+        exit();
+    }
+
+    if (!empty($lt['requires_document'])) {
+        $documentFile = $livDocPath ? realpath(__DIR__ . '/../' . $livDocPath) : false;
+        $baseDirectory = realpath(__DIR__ . '/../uploads/leave_documents');
+        if (!$documentFile || !$baseDirectory || strpos($documentFile, $baseDirectory . DIRECTORY_SEPARATOR) !== 0) {
+            $_SESSION['appError'] = "The required supporting document is unavailable. Please discard the draft and attach it again.";
+            header("Location: ../view/LeaveApplication.php#leave-review");
+            exit();
+        }
+    }
+
+    $submissionService = new LeaveSubmissionService();
+    $submissionResult = $submissionService->submit($livEmpCode, $submissionKey, [
+        'leave_type_id' => $livLeaveId,
+        'address' => $livEmpAddress,
+        'from_date' => $livEmpFrom,
+        'to_date' => $livEmpTo,
+        'reason' => $livEmpReason,
+        'alternative_employee_code' => $livAltEmpCode,
+        'document_path' => $livDocPath,
+    ]);
+
+    if (empty($submissionResult['success'])) {
+        $_SESSION['appError'] = (string) $submissionResult['message'];
+        header("Location: ../view/LeaveApplication.php#leave-review");
+        exit();
+    }
+
+    $livTotalLeaveDays = $submissionResult['days'];
+    $leaveName = $submissionResult['leave_name'];
+    $successMessage = "Your leave application for $livTotalLeaveDays day(s) of $leaveName ($livEmpFrom to $livEmpTo) has been submitted successfully and is pending review.";
+    $_SESSION['lastLeaveSubmission'] = [
+        'key' => $submissionKey,
+        'application_id' => intval($submissionResult['application_id']),
+        'message' => $successMessage,
+    ];
+    clearLeaveApplicationDraft(false);
+    $_SESSION['appSuccess'] = $successMessage;
+    header("Location: ../view/LeaveApplication.php");
+    exit();
 }
 
 // 3. Admin Final Approval (btnApproved)
 if (isset($_POST['btnApproved']))
 {
-    // RBAC check: permission guard
     checkPermission('leave.approve');
 
-    $livId = intval($_POST['btnApproved']);
+    $livId = leaveActionId('btnApproved');
     $livApprovedBy = $_SESSION['officeUserCode'];
-
-    $objLeaveApplication = new LeaveApplication();
-    
-    // Check current application status to prevent double-approval
-    $appDetails = $objLeaveApplication->AppliedEmpInfo($livId);
-    if ($appDetails && ($appRow = mysqli_fetch_array($appDetails))) {
-        $_SESSION['appError'] = "This leave application is already approved.";
-        header("Location: ../view/RecomandedApplications.php");
-        exit();
-    }
-    
-    // Load application details
-    $appDetailsRaw = $objLeaveApplication->empLastApplicationInfo($livId);
-    if ($appDetailsRaw && ($appRow = mysqli_fetch_array($appDetailsRaw))) {
-        $applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
-        $leaveTypeId = intval($appRow['lLeaveId']);
-        $days = floatval($appRow['lTotalLeaveDays']);
-
-        // Execute approval update
-        $objLeaveApplication->getApproved($livId, $livApprovedBy);
-
-        if ($objLeaveApplication->CreatedOrNot) {
-            // Deduct credits strictly upon final approval using existing rules
-            $objCredit = new LeaveCreditModel();
-            $objCredit->deductOnApproval($applicantCode, $leaveTypeId, $days, $livId, $livApprovedBy);
-
-            // Notify Employee
-            $objNotif = new NotificationModel();
-            $objType = new LeaveTypeModel();
-            $lt = $objType->getLeaveTypeById($leaveTypeId);
-            $leaveName = $lt ? $lt['leave_name'] : 'Leave';
-            $objNotif->createNotification(
-                $applicantCode, 'LEAVE_APPROVED', $livId,
-                "Leave Application Approved",
-                "Your request for $days days of $leaveName (Ref #$livId) has been approved."
-            );
-
-            logAuditEvent('LEAVE_APPROVED', "Approved leave application #$livId for employee $applicantCode ($days days).");
-            $_SESSION['appSuccess'] = "Leave application #$livId for employee $applicantCode ($days day(s) of $leaveName) has been approved successfully.";
-            header("Location: ../view/RecomandedApplications.php");
-            exit();
-        }
+    $decisionService = new LeaveDecisionService();
+    $approvalResult = $decisionService->approveFinal($livId, $livApprovedBy);
+    if (empty($approvalResult['success'])) {
+        leaveActionError($approvalResult['http_status'], $approvalResult['message']);
     }
 
-    $_SESSION['appError'] = "Unable to approve leave application.";
+    $applicantCode = $approvalResult['employee_code'];
+    $days = $approvalResult['days'];
+    $leaveName = $approvalResult['leave_name'];
+    $_SESSION['livApplicationId'] = $livId;
+    $_SESSION['appSuccess'] = "Leave application #$livId for employee $applicantCode ($days day(s) of $leaveName) has been approved successfully.";
     header("Location: ../view/RecomandedApplications.php");
     exit();
 }
@@ -280,15 +351,36 @@ if (isset($_POST['btnApproved']))
 // 4. Recommendation Step (btnRecomand)
 if (isset($_POST['btnRecomand']))
 {
-    // RBAC check: only Admin/Coordinator can recommend
-    checkRoles([1, 2]);
+    checkPermission('leave.recommend');
 
-    $livId = intval($_POST['btnRecomand']);
+    $livId = leaveActionId('btnRecomand');
     $livRecomandBy = $_SESSION['officeUserCode'];
 
     $objLeaveApplication = new LeaveApplication();
-    $objLeaveApplication->getRecomand($livId, $livRecomandBy);
+    $appDetailsRaw = $objLeaveApplication->empLastApplicationInfo($livId);
+    if (!$appDetailsRaw || !($appRow = mysqli_fetch_array($appDetailsRaw))) {
+        leaveActionError(404, 'Leave application was not found.');
+    }
 
+    $applicantCode = (string) $appRow['lEmployeeCodeNumberWhoApply'];
+    if (hash_equals((string) $livRecomandBy, $applicantCode)) {
+        leaveActionError(403, 'You cannot recommend your own leave application.');
+    }
+
+    if (!canAccessEmployeeInScope($applicantCode, 'leave.recommend', false)) {
+        leaveActionError(403, 'You cannot recommend leave for an employee outside your authorized scope.');
+    }
+
+    if (intval($appRow['lIsApproved']) !== 0 || intval($appRow['lIsRecomanded']) !== 0) {
+        leaveActionError(409, 'The leave application is not awaiting recommendation.');
+    }
+
+    $objLeaveApplication->getRecomand($livId, $livRecomandBy);
+    if (!$objLeaveApplication->CreatedOrNot) {
+        leaveActionError(409, 'The leave application state changed before recommendation could complete.');
+    }
+
+    logAuditEvent('LEAVE_RECOMMENDED', "Recommended leave application #$livId for employee $applicantCode.");
     header("Location: ../view/Applications.php");
     exit();
 }
@@ -296,37 +388,43 @@ if (isset($_POST['btnRecomand']))
 // 5. Admin Rejection (btnNotApproved)
 if (isset($_POST['btnNotApproved']))
 {
-    // RBAC check: only Admin can reject
-    checkRoles([1]);
+    checkPermission('leave.reject');
 
-    $livId = intval($_POST['btnNotApproved']);
+    $livId = leaveActionId('btnNotApproved');
+    $rejectedBy = $_SESSION['officeUserCode'];
     $objLeaveApplication = new LeaveApplication();
-    
     $appDetailsRaw = $objLeaveApplication->empLastApplicationInfo($livId);
-    if ($appDetailsRaw && ($appRow = mysqli_fetch_array($appDetailsRaw))) {
-        $applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
-        $leaveTypeId = intval($appRow['lLeaveId']);
-        $days = floatval($appRow['lTotalLeaveDays']);
-
-        $objLeaveApplication->notApproved($livId);
-
-        if ($objLeaveApplication->CreatedOrNot) {
-            // Notify Employee
-            $objNotif = new NotificationModel();
-            $objType = new LeaveTypeModel();
-            $lt = $objType->getLeaveTypeById($leaveTypeId);
-            $leaveName = $lt ? $lt['leave_name'] : 'Leave';
-            $objNotif->createNotification(
-                $applicantCode, 'LEAVE_REJECTED', $livId,
-                "Leave Application Declined",
-                "Your request for $days days of $leaveName (Ref #$livId) was declined. Reserved balance has been restored."
-            );
-
-            header("Location: ../view/RecomandedApplications.php");
-            exit();
-        }
+    if (!$appDetailsRaw || !($appRow = mysqli_fetch_array($appDetailsRaw))) {
+        leaveActionError(404, 'Leave application was not found.');
     }
 
+    $applicantCode = (string) $appRow['lEmployeeCodeNumberWhoApply'];
+    if (hash_equals((string) $rejectedBy, $applicantCode)) {
+        leaveActionError(403, 'You cannot reject your own leave application.');
+    }
+
+    if (intval($appRow['lIsApproved']) !== 0 || intval($appRow['lIsRecomanded']) !== 1) {
+        leaveActionError(409, 'The leave application is not awaiting final decision.');
+    }
+
+    $leaveTypeId = intval($appRow['lLeaveId']);
+    $days = floatval($appRow['lTotalLeaveDays']);
+    $objLeaveApplication->notApproved($livId, $rejectedBy);
+    if (!$objLeaveApplication->CreatedOrNot) {
+        leaveActionError(409, 'The leave application state changed before rejection could complete.');
+    }
+
+    $objNotif = new NotificationModel();
+    $objType = new LeaveTypeModel();
+    $lt = $objType->getLeaveTypeById($leaveTypeId);
+    $leaveName = $lt ? $lt['leave_name'] : 'Leave';
+    $objNotif->createNotification(
+        $applicantCode, 'LEAVE_REJECTED', $livId,
+        "Leave Application Declined",
+        "Your request for $days days of $leaveName (Ref #$livId) was declined. Reserved balance has been restored."
+    );
+    logAuditEvent('LEAVE_REJECTED', "Rejected leave application #$livId for employee $applicantCode ($days days).");
+    $_SESSION['appSuccess'] = "Leave application #$livId has been declined.";
     header("Location: ../view/RecomandedApplications.php");
     exit();
 }
@@ -334,22 +432,36 @@ if (isset($_POST['btnNotApproved']))
 // 6. Details View Triggers
 if (isset($_POST['btnApplicationDetails']))
 {
-    checkRoles([1, 2]);
-    $_SESSION['livApplicationDetailsForOneUserId'] = $_POST['btnApplicationDetails'];
-    $applicantUserId = $_SESSION['livApplicationDetailsForOneUserId'];
+    checkPermission('leave.recommend');
+    $applicantUserId = leaveActionId('btnApplicationDetails');
     $objLeaveApplication = new LeaveApplication();
-    $_SESSION['livApplicationDetailsForOneUserCode'] = $objLeaveApplication->getUserCodeName($applicantUserId);
+    $applicantUserCode = $objLeaveApplication->getUserCodeName($applicantUserId);
+    if ($applicantUserCode === '') {
+        leaveActionError(404, 'Leave application was not found.');
+    }
+    if (!canAccessEmployeeInScope($applicantUserCode, 'leave.recommend', false)) {
+        leaveActionError(403, 'You cannot view leave details outside your authorized scope.');
+    }
+    $_SESSION['livApplicationDetailsForOneUserId'] = $applicantUserId;
+    $_SESSION['livApplicationDetailsForOneUserCode'] = $applicantUserCode;
     header("Location: ../view/Applications.php");
     exit();
 }
 
 if (isset($_POST['btnApplicationDetailsBeforeApprove']))
 {
-    checkRoles([1, 2]);
-    $_SESSION['livApplicationDetailsForOneUserId'] = $_POST['btnApplicationDetailsBeforeApprove'];
-    $applicantUserId = $_SESSION['livApplicationDetailsForOneUserId'];
+    checkPermission('leave.approve');
+    $applicantUserId = leaveActionId('btnApplicationDetailsBeforeApprove');
     $objLeaveApplication = new LeaveApplication();
-    $_SESSION['livApplicationDetailsForOneUserCode'] = $objLeaveApplication->getUserCodeName($applicantUserId);
+    $applicantUserCode = $objLeaveApplication->getUserCodeName($applicantUserId);
+    if ($applicantUserCode === '') {
+        leaveActionError(404, 'Leave application was not found.');
+    }
+    if (!canAccessEmployeeInScope($applicantUserCode, 'leave.approve', false)) {
+        leaveActionError(403, 'You cannot view leave details outside your authorized scope.');
+    }
+    $_SESSION['livApplicationDetailsForOneUserId'] = $applicantUserId;
+    $_SESSION['livApplicationDetailsForOneUserCode'] = $applicantUserCode;
     header("Location: ../view/RecomandedApplications.php");
     exit();
 }
@@ -357,32 +469,19 @@ if (isset($_POST['btnApplicationDetailsBeforeApprove']))
 // 8. Transaction-Safe Leave Cancellation (btnCancelLeave)
 if (isset($_POST['btnCancelLeave']))
 {
-    verifyCsrfToken();
-    $leaveId = intval($_POST['btnCancelLeave']);
+    $leaveId = leaveActionId('btnCancelLeave');
     $userCode = $_SESSION['officeUserCode'];
     $reason = trim($_POST['cancel_reason'] ?? 'User Cancelled');
-
-    $objLeaveApplication = new LeaveApplication();
-    $appDetailsRaw = $objLeaveApplication->empLastApplicationInfo($leaveId);
-
-    if (!$appDetailsRaw || !($appRow = mysqli_fetch_array($appDetailsRaw))) {
-        $_SESSION['appError'] = "Leave application not found.";
-        header("Location: ../view/LeaveApplication.php");
-        exit();
-    }
-
-    $applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
-
-    // Ownership or Permission Guard (Rule #4 IDOR Check)
-    if ($applicantCode !== $userCode && !hasPermission('leave.approve') && !isSuperAdmin()) {
-        http_response_code(403);
-        die("Forbidden: You are not authorized to cancel this leave application.");
-    }
-
-    $result = $objLeaveApplication->cancelLeaveApplication($leaveId, $userCode, $reason);
+    $canCancelOthers = hasPermission('leave.approve') || isSuperAdmin();
+    $decisionService = new LeaveDecisionService();
+    $result = $decisionService->cancel($leaveId, $userCode, $reason, $canCancelOthers);
 
     if ($result['success']) {
         $_SESSION['appSuccess'] = $result['message'];
+    } elseif (intval($result['http_status']) === 403) {
+        leaveActionError(403, 'Forbidden: You are not authorized to cancel this leave application.');
+    } elseif (intval($result['http_status']) >= 500) {
+        leaveActionError($result['http_status'], $result['message']);
     } else {
         $_SESSION['appError'] = $result['message'];
     }

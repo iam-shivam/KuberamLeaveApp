@@ -28,6 +28,7 @@ if (!isset($pageTitle)) {
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/bootstrap5.min.css">
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/bootstrap-icons.min.css">
     <link rel="stylesheet" href="<?php echo $assetPath; ?>css/modern-app.css">
+    <link rel="stylesheet" href="<?php echo $assetPath; ?>css/hr-workspace.css">
     
     <!-- Instant Theme Initializer & Universal Global Theme Switcher Script -->
     <script>

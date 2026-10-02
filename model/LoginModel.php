@@ -7,7 +7,6 @@ require_once(__DIR__ . "/../view/includes/security.php");
 	class Login extends DbOperation
 	{
 		var $officeUserName;
-		var $officeUserPass;
 		var $check;
 		var $officeUserIsFound;
 
@@ -15,17 +14,9 @@ require_once(__DIR__ . "/../view/includes/security.php");
 		{
 		  $this->officeUserName = $officeUserName;
 		}
-		function setOfficeUserPass($officeUserPass)
-		{
-		  $this->officeUserPass = $officeUserPass;
-		}
 		function getOfficeUserName()
 		{
 		  return $this->officeUserName;
-		}
-		function getOfficeUserPass()
-		{
-		  return $this->officeUserPass;
 		}
 		
 		function dbUserQuery($officeUserName, $officeUserPass)
@@ -69,7 +60,6 @@ require_once(__DIR__ . "/../view/includes/security.php");
 					$this->officeUserIsFound = 1;
 					$_SESSION['officeUserName'] = $row['eEmployeeCodeNumber'];
 					$_SESSION['officeUserCode'] = $row['eEmployeeCodeNumber'];
-					$_SESSION['officeUserPass'] = $row['ePassword'];
 					$_SESSION['user_full_name'] = trim($row['eFirstName'] . ' ' . $row['eLastName']);
 					$_SESSION['isLogin'] = 1;
 					$this->check = 1;
@@ -95,25 +85,5 @@ require_once(__DIR__ . "/../view/includes/security.php");
 			}
 		}
 		
-		function getPasswordByEmail($officeUserEmail)
-		{
-			$this->check = 0;
-			
-			$sql = "SELECT * FROM `employeeinfo` WHERE `eEmailAddress` = ?";
-			$result = $this->executePrepared($sql, "s", [$officeUserEmail]);
- 
-			if ($row = mysqli_fetch_array($result))
-			{
-				$this->officeUserIsFound = 1;
-				$_SESSION['officeUserName'] = $row['eEmployeeCodeNumber'];
-				$_SESSION['officeUserPass'] = $row['ePassword'];
-				$_SESSION['isLogin'] = 1;
-				$this->check = 1;
-			}
-			if ($this->check == 0)
-			{
-				$this->officeUserIsFound = 0;
-			}
-		}
 	}
 ?>

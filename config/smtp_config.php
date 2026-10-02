@@ -1,18 +1,39 @@
 <?php
-/**
- * Kuberam Infotech - SMTP Email Configuration Settings
- * Update these settings with your SMTP mail server credentials (e.g., Gmail App Password, Office365, Mailtrap, or Corporate Mail Server).
- */
 
-define('SMTP_HOST', 'smtp.gmail.com');
-define('SMTP_PORT', 465); // 465 for SSL, 587 for TLS
-define('SMTP_ENCRYPTION', 'ssl'); // 'ssl' or 'tls' or null
+require_once(__DIR__ . '/environment.php');
 
-// SMTP Authentication Credentials
-define('SMTP_USERNAME', 'kuberaminfotech@gmail.com');
-define('SMTP_PASSWORD', 'njgy uxtd cmpe okxk'); // Enter Gmail 16-character App Password here
+if (!defined('SMTP_HOST')) {
+    define('SMTP_HOST', trim((string) kuberamEnvironmentValue('SMTP_HOST')));
+}
 
-// Sender Identity
-define('FROM_EMAIL', 'kuberaminfotech@gmail.com');
-define('FROM_NAME', 'Kuberam Infotech HR Portal');
+if (!defined('SMTP_PORT')) {
+    $smtpPort = filter_var(kuberamEnvironmentValue('SMTP_PORT'), FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'max_range' => 65535],
+    ]);
+    define('SMTP_PORT', $smtpPort === false ? 0 : $smtpPort);
+}
 
+if (!defined('SMTP_ENCRYPTION')) {
+    $smtpEncryption = strtolower(trim((string) kuberamEnvironmentValue('SMTP_ENCRYPTION')));
+    define('SMTP_ENCRYPTION', in_array($smtpEncryption, ['ssl', 'tls'], true) ? $smtpEncryption : '');
+}
+
+if (!defined('SMTP_USERNAME')) {
+    define('SMTP_USERNAME', trim((string) kuberamEnvironmentValue('SMTP_USERNAME')));
+}
+
+if (!defined('SMTP_PASSWORD')) {
+    define('SMTP_PASSWORD', (string) kuberamEnvironmentValue('SMTP_PASSWORD'));
+}
+
+if (!defined('FROM_EMAIL')) {
+    define('FROM_EMAIL', trim((string) kuberamEnvironmentValue('FROM_EMAIL')));
+}
+
+if (!defined('FROM_NAME')) {
+    define('FROM_NAME', trim((string) kuberamEnvironmentValue('FROM_NAME')));
+}
+
+if (!defined('SMTP_CONFIGURED')) {
+    define('SMTP_CONFIGURED', SMTP_HOST !== '' && SMTP_PORT > 0 && SMTP_USERNAME !== '' && SMTP_PASSWORD !== '');
+}

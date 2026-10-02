@@ -3,11 +3,9 @@
    Framework: Bootstrap 5.3.3 + CSS Custom Properties (Variables)
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700&display=swap');
-
 :root {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: 'Outfit', 'Inter', sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-heading: var(--font-sans);
 
   /* Brand Palette */
   --kuberam-blue: #2563eb;
@@ -34,6 +32,12 @@
   --topbar-bg: rgba(255, 255, 255, 0.95);
   --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
   --card-shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+  --auth-left-bg: #0f172a;
+  --auth-left-text: #ffffff;
+  --auth-left-muted: #94a3b8;
+  --auth-left-border: rgba(255, 255, 255, 0.1);
+  --auth-link-color: #2563eb;
+  --auth-link-hover: #1d4ed8;
 
   --bs-body-color: var(--app-text);
   --bs-body-bg: var(--app-bg);
@@ -55,6 +59,12 @@
   --topbar-bg: rgba(22, 30, 46, 0.95);
   --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.2);
   --card-shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.3);
+  --auth-left-bg: #0b1120;
+  --auth-left-text: #ffffff;
+  --auth-left-muted: #94a3b8;
+  --auth-left-border: rgba(255, 255, 255, 0.1);
+  --auth-link-color: #60a5fa;
+  --auth-link-hover: #93c5fd;
 
   --bs-body-color: var(--app-text);
   --bs-body-bg: var(--app-bg);
@@ -113,7 +123,7 @@ body {
 h1, h2, h3, h4, h5, h6, .font-heading {
   font-family: var(--font-heading);
   font-weight: 600;
-  color: var(--app-text) !important;
+  color: var(--app-text);
 }
 
 p, span, label, div {
@@ -126,21 +136,23 @@ p, span, label, div {
 
 /* Kuberam Brand Logo Styling */
 .brand-logo-full {
-  height: 42px;
-  max-width: 100%;
+  height: 40px;
+  width: auto;
+  max-width: 170px;
   object-fit: contain;
   transition: transform 0.2s ease;
 }
 
 .brand-logo-icon {
-  height: 38px;
-  width: 38px;
+  height: 36px;
+  width: 36px;
   object-fit: contain;
 }
 
 .auth-logo {
-  max-height: 60px;
-  width: auto;
+  width: 160px;
+  max-width: 100%;
+  height: auto;
   object-fit: contain;
 }
 
@@ -688,7 +700,90 @@ select option:disabled, .form-select option:disabled {
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 
-/* Auth / Login Page Layout */
+/* Auth / Split-Screen Login Page Layout */
+.auth-wrapper {
+  background-color: var(--app-bg);
+  min-height: 100vh;
+  width: 100%;
+}
+
+.auth-left-panel {
+  background: linear-gradient(150deg, var(--auth-left-bg) 0%, #1e293b 100%);
+  color: var(--auth-left-text) !important;
+  border-end: 1px solid var(--auth-left-border);
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-left-panel::before {
+  content: '';
+  position: absolute;
+  top: -120px;
+  left: -120px;
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.22) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.auth-left-panel-content {
+  position: relative;
+  z-index: 1;
+  max-width: 460px;
+  width: 100%;
+}
+
+.auth-left-title {
+  color: #ffffff !important;
+  font-size: 1.7rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.auth-left-desc {
+  color: rgba(248, 250, 252, 0.82) !important;
+  font-size: 0.975rem;
+  line-height: 1.65;
+}
+
+.auth-left-footer {
+  color: rgba(248, 250, 252, 0.5) !important;
+  font-size: 0.8rem;
+  border-top: 1px solid var(--auth-left-border);
+}
+
+.auth-right-panel {
+  background-color: var(--app-bg);
+  color: var(--app-text) !important;
+}
+
+.auth-form-container {
+  max-width: 460px;
+  width: 100%;
+}
+
+.auth-form-title {
+  color: var(--app-text) !important;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+}
+
+.auth-form-subtitle {
+  color: var(--app-text-muted) !important;
+  font-size: 0.925rem;
+}
+
+.auth-link {
+  color: var(--auth-link-color) !important;
+  transition: color 0.2s ease;
+}
+
+.auth-link:hover {
+  color: var(--auth-link-hover) !important;
+  text-decoration: underline !important;
+}
+
 .auth-page {
   min-height: 100vh;
   display: flex;
@@ -747,12 +842,14 @@ select option:disabled, .form-select option:disabled {
   color: var(--app-text) !important;
   border-radius: 0.65rem !important;
   font-size: 0.95rem;
+  min-height: 48px;
+  padding-left: 2.75rem !important;
   transition: all 0.2s ease-in-out;
 }
 
 .form-control-modern::placeholder {
   color: var(--app-text-muted) !important;
-  opacity: 0.65;
+  opacity: 0.7;
   font-size: 0.9rem;
 }
 
@@ -760,6 +857,7 @@ select option:disabled, .form-select option:disabled {
   background-color: var(--app-surface) !important;
   border-color: var(--kuberam-blue) !important;
   box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.18) !important;
+  color: var(--app-text) !important;
 }
 
 .input-icon-wrapper:focus-within .input-icon {
@@ -777,6 +875,21 @@ select option:disabled, .form-select option:disabled {
 
 .password-toggle-btn:hover {
   color: var(--kuberam-blue) !important;
+}
+
+/* Theme Toggle Button Styling */
+#theme-toggle-btn, .theme-toggle-btn {
+  background-color: var(--app-surface) !important;
+  color: var(--app-text) !important;
+  border: 1.5px solid var(--app-border) !important;
+  transition: all 0.2s ease-in-out;
+  cursor: pointer;
+}
+
+#theme-toggle-btn:hover, .theme-toggle-btn:hover {
+  background-color: var(--app-surface-hover) !important;
+  border-color: var(--kuberam-blue) !important;
+  transform: scale(1.05);
 }
 
 /* Auth Link Styling */
@@ -845,4 +958,134 @@ select option:disabled, .form-select option:disabled {
   #app-content {
     padding: 1.25rem 1rem;
   }
+}
+
+/* Financial Ledger Transaction Badges */
+.badge-ledger-tx {
+  padding: 0.35em 0.75em;
+  font-size: 0.725rem;
+  font-weight: 700;
+  border-radius: 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.badge-ledger-tx.credit { background: rgba(16, 185, 129, 0.15); color: #059669 !important; border: 1px solid rgba(16, 185, 129, 0.3); }
+.badge-ledger-tx.debit { background: rgba(239, 68, 68, 0.15); color: #dc2626 !important; border: 1px solid rgba(239, 68, 68, 0.3); }
+.badge-ledger-tx.accrual { background: rgba(37, 99, 235, 0.15); color: #2563eb !important; border: 1px solid rgba(37, 99, 235, 0.3); }
+.badge-ledger-tx.reserved { background: rgba(245, 158, 11, 0.15); color: #d97706 !important; border: 1px solid rgba(245, 158, 11, 0.3); }
+
+/* Bank Saturday Status Indicator Cards */
+.sat-day-card {
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--app-border);
+  background-color: var(--app-surface);
+  transition: all 0.2s ease;
+}
+.sat-day-card.working { border-left: 4px solid var(--kuberam-emerald); }
+.sat-day-card.holiday { border-left: 4px solid var(--kuberam-rose); background-color: rgba(239, 68, 68, 0.03); }
+
+/* Timeline Feed for Audit Logs & Profile Activity */
+.timeline-feed {
+  position: relative;
+  padding-left: 1.75rem;
+}
+.timeline-feed::before {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  width: 2px;
+  background-color: var(--app-border);
+}
+.timeline-item {
+  position: relative;
+  margin-bottom: 1.5rem;
+}
+.timeline-item:last-child {
+  margin-bottom: 0;
+}
+.timeline-dot {
+  position: absolute;
+  left: -1.75rem;
+  top: 0.2rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background-color: var(--kuberam-blue);
+  border: 2px solid var(--app-surface);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+.timeline-dot.success { background-color: var(--kuberam-emerald); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2); }
+.timeline-dot.danger { background-color: var(--kuberam-rose); box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2); }
+.timeline-dot.warning { background-color: var(--kuberam-gold); box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2); }
+
+/* Stepper Wizard Component for Onboarding */
+.stepper-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  margin-bottom: 2rem;
+}
+.stepper-nav::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--app-border);
+  z-index: 1;
+  transform: translateY(-50%);
+}
+.stepper-step {
+  position: relative;
+  z-index: 2;
+  background-color: var(--app-surface);
+  padding: 0 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+.stepper-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: var(--app-border-subtle);
+  border: 2px solid var(--app-border);
+  color: var(--app-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+.stepper-step.active .stepper-icon {
+  background-color: var(--kuberam-blue);
+  border-color: var(--kuberam-blue);
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+}
+.stepper-step.completed .stepper-icon {
+  background-color: var(--kuberam-emerald);
+  border-color: var(--kuberam-emerald);
+  color: #ffffff;
+}
+.stepper-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--app-text-muted);
+}
+.stepper-step.active .stepper-label {
+  color: var(--kuberam-blue);
+}
+.stepper-step.completed .stepper-label {
+  color: var(--kuberam-emerald);
 }

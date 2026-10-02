@@ -26,13 +26,15 @@ if (class_exists('NotificationModel')) {
     <div class="d-flex align-items-center gap-3">
         <button id="sidebar-toggle-btn"
             class="btn btn-sm btn-light border-0 d-none d-lg-inline-flex align-items-center justify-content-center p-2 rounded-circle"
-            style="width: 40px; height: 40px; flex-shrink: 0;" title="Toggle Sidebar">
+            style="width: 40px; height: 40px; flex-shrink: 0;" title="Toggle Sidebar"
+            aria-label="Toggle sidebar" aria-controls="app-sidebar" aria-expanded="true">
             <i class="bi bi-list fs-5"></i>
         </button>
 
         <button id="mobile-sidebar-toggle"
             class="btn btn-sm btn-light border-0 d-inline-flex d-lg-none align-items-center justify-content-center p-2 rounded-circle"
-            style="width: 40px; height: 40px; flex-shrink: 0;" title="Open Navigation">
+            style="width: 40px; height: 40px; flex-shrink: 0;" title="Open Navigation"
+            aria-label="Open navigation" aria-controls="app-sidebar" aria-expanded="false">
             <i class="bi bi-list fs-5"></i>
         </button>
 
@@ -48,12 +50,20 @@ if (class_exists('NotificationModel')) {
 
     <!-- Right Topbar Controls -->
     <div class="d-flex align-items-center gap-2 gap-sm-3">
+        <!-- Quick Navigation Modal Trigger Button -->
+        <button type="button" class="btn btn-light border border-secondary border-opacity-10 rounded-pill d-none d-md-flex align-items-center gap-2 px-3 py-1.5 text-muted small shadow-xs"
+                data-bs-toggle="modal" data-bs-target="#globalSearchModal" title="Quick navigation (Ctrl+K)"
+                aria-label="Open quick navigation">
+            <i class="bi bi-search text-primary"></i>
+            <span>Navigate</span>
+            <kbd class="bg-body-tertiary text-muted border px-1.5 py-0.5 rounded text-uppercase" style="font-size: 0.65rem;">Ctrl K</kbd>
+        </button>
         <!-- Notification Center Dropdown -->
         <div class="dropdown">
             <button
                 class="btn btn-light border-0 rounded-circle position-relative d-flex align-items-center justify-content-center p-2"
                 style="width: 40px; height: 40px;" type="button" data-bs-toggle="dropdown" aria-expanded="false"
-                title="Notification Center">
+                title="Notification Center" aria-label="Open notifications">
                 <i class="bi bi-bell-fill text-body-secondary fs-5"></i>
                 <?php if ($unreadCount > 0): ?>
                     <span
@@ -92,16 +102,16 @@ if (class_exists('NotificationModel')) {
         </div>
 
         <!-- Theme Toggle Button -->
-        <button id="theme-toggle-btn" onclick="toggleAppTheme()"
+        <button id="theme-toggle-btn" type="button" onclick="toggleAppTheme()"
             class="btn btn-light border-0 rounded-circle d-flex align-items-center justify-content-center p-2"
-            style="width: 40px; height: 40px;" title="Switch Theme">
+            style="width: 40px; height: 40px;" title="Switch Theme" aria-label="Switch theme">
             <i class="bi bi-moon-stars-fill text-body-secondary fs-5"></i>
         </button>
 
         <!-- User Profile Dropdown -->
         <div class="dropdown">
             <button class="btn btn-light border-0 rounded-pill d-flex align-items-center gap-2 p-1 pe-3" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false">
+                data-bs-toggle="dropdown" aria-expanded="false" aria-label="Open user menu">
                 <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold"
                     style="width: 34px; height: 34px; font-size: 0.875rem;">
                     <?php echo strtoupper(substr($userName, 0, 1)); ?>
@@ -132,10 +142,12 @@ if (class_exists('NotificationModel')) {
                     <hr class="dropdown-divider">
                 </li>
                 <li>
-                    <a class="dropdown-item d-flex align-items-center gap-2 py-2 text-danger"
-                        href="../controller/LogoutController.php">
-                        <i class="bi bi-box-arrow-right"></i> Sign Out
-                    </a>
+                    <form action="../controller/LogoutController.php" method="POST" class="logout-form m-0">
+                        <?php renderCsrfField(); ?>
+                        <button type="submit" class="dropdown-item d-flex align-items-center gap-2 py-2 text-danger">
+                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign Out
+                        </button>
+                    </form>
                 </li>
             </ul>
         </div>

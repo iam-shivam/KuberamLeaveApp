@@ -268,8 +268,13 @@ $userAllocations = $objAlloc->getAllocationsForEmployee($userCode);
                                 </div>
 
                                 <div class="mb-4">
-                                     <label class="form-label font-heading fw-semibold">Account Password</label>
-                                     <input type="password" class="form-control" value="" name="userPassword" id="userPassword" placeholder="Leave blank to keep existing password">
+                                     <label for="userPassword" class="form-label font-heading fw-semibold">Account Password</label>
+                                     <div class="input-group">
+                                         <input type="password" class="form-control" value="" name="userPassword" id="userPassword" placeholder="Leave blank to keep existing password">
+                                         <button type="button" class="btn btn-outline-secondary password-toggle-btn" title="Show password" aria-label="Show password">
+                                             <i class="bi bi-eye-fill"></i>
+                                         </button>
+                                     </div>
                                 </div>
 
                                 <button type="submit" name="btnUserInfoUpdate" class="btn btn-primary-kuberam py-2.5 px-4 font-heading fw-semibold">

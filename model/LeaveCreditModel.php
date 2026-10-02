@@ -300,53 +300,10 @@ class LeaveCreditModel extends DbOperation
      */
     public function deductOnApproval($empCode, $leaveTypeId, $days, $applicationId, $approvedBy)
     {
-        $conn = $this->getConnection();
-
-        $safeEmp = mysqli_real_escape_string($conn, $empCode);
-        $typeId = intval($leaveTypeId);
-        $deductDays = floatval($days);
-        $appId = intval($applicationId);
-        $safeApprover = mysqli_real_escape_string($conn, $approvedBy);
-
-        // Transaction safety
-        mysqli_begin_transaction($conn);
-
-        try {
-            $summary = $this->getBalanceSummary($empCode, $typeId);
-            $oldUsed = $summary['used_days'];
-            $newUsed = $oldUsed + $deductDays;
-            $newCurrent = max(0.00, $summary['total_credited'] - $newUsed);
-
-            $upSql = "UPDATE `leave_credits` 
-                      SET `used_days` = $newUsed, `current_balance` = $newCurrent 
-                      WHERE `employee_code` = '$safeEmp' AND `leave_type_id` = $typeId";
-            $res = mysqli_query($conn, $upSql);
-
-            if (!$res) {
-                throw new Exception("Failed to update leave_credits");
-            }
-
-            // Log in immutable ledger
-            $ledgerSql = "INSERT INTO `leave_ledger` (`employee_code`, `leave_type_id`, `transaction_type`, `days`, `balance_after`, `reason`, `created_by`, `created_at`) 
-                          VALUES ('$safeEmp', $typeId, 'DEBIT', $deductDays, $newCurrent, 'Leave Application Approved (Ref #$appId)', '$safeApprover', NOW())";
-            if (!mysqli_query($conn, $ledgerSql)) {
-                throw new Exception("Failed to insert into leave_ledger");
-            }
-
-            // Log in audit log
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-            $auditSql = "INSERT INTO `leave_balance_audit` (`action`, `created_by`, `target_employee`, `leave_type_id`, `previous_value`, `new_value`, `details`, `ip_address`)
-                         VALUES ('LEAVE_APPROVED_DEDUCTION', '$safeApprover', '$safeEmp', $typeId, {$summary['current_balance']}, $newCurrent, 'Application Ref #$appId approved & $deductDays days deducted', '$ip')";
-            if (!mysqli_query($conn, $auditSql)) {
-                throw new Exception("Failed to insert into leave_balance_audit");
-            }
-
-            mysqli_commit($conn);
-            return true;
-        } catch (Exception $e) {
-            mysqli_rollback($conn);
-            return false;
-        }
+        require_once(__DIR__ . '/LeaveDecisionService.php');
+        $decisionService = new LeaveDecisionService();
+        $result = $decisionService->approveFinal($applicationId, $approvedBy);
+        return !empty($result['success']);
     }
 
     /**
@@ -354,38 +311,10 @@ class LeaveCreditModel extends DbOperation
      */
     public function restoreOnCancellation($empCode, $leaveTypeId, $days, $applicationId, $cancelledBy)
     {
-        $conn = $this->getConnection();
-
-        $safeEmp = mysqli_real_escape_string($conn, $empCode);
-        $typeId = intval($leaveTypeId);
-        $restoreDays = floatval($days);
-        $appId = intval($applicationId);
-        $safeCanceller = mysqli_real_escape_string($conn, $cancelledBy);
-
-        $summary = $this->getBalanceSummary($empCode, $typeId);
-        $oldUsed = $summary['used_days'];
-        $newUsed = max(0.00, $oldUsed - $restoreDays);
-        $newCurrent = $summary['total_credited'] - $newUsed;
-
-        $upSql = "UPDATE `leave_credits` 
-                  SET `used_days` = $newUsed, `current_balance` = $newCurrent 
-                  WHERE `employee_code` = '$safeEmp' AND `leave_type_id` = $typeId";
-        $res = mysqli_query($conn, $upSql);
-
-        if ($res) {
-            // Log in immutable ledger
-            $ledgerSql = "INSERT INTO `leave_ledger` (`employee_code`, `leave_type_id`, `transaction_type`, `days`, `balance_after`, `reason`, `created_by`, `created_at`) 
-                          VALUES ('$safeEmp', $typeId, 'CREDIT', $restoreDays, $newCurrent, 'Approved Application Ref #$appId Cancelled & Balance Restored', '$safeCanceller', NOW())";
-            mysqli_query($conn, $ledgerSql);
-
-            // Log in audit log
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-            $auditSql = "INSERT INTO `leave_balance_audit` (`action`, `created_by`, `target_employee`, `leave_type_id`, `previous_value`, `new_value`, `details`, `ip_address`)
-                         VALUES ('LEAVE_CANCELLED_RESTORE', '$safeCanceller', '$safeEmp', $typeId, {$summary['current_balance']}, $newCurrent, 'Approved Application Ref #$appId cancelled & $restoreDays days restored', '$ip')";
-            mysqli_query($conn, $auditSql);
-        }
-
-        return $res;
+        require_once(__DIR__ . '/LeaveDecisionService.php');
+        $decisionService = new LeaveDecisionService();
+        $result = $decisionService->cancel($applicationId, $cancelledBy, 'Approved leave cancellation', true);
+        return !empty($result['success']);
     }
 
     /**

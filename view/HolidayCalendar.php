@@ -38,6 +38,60 @@ $canManage = hasPermission('holiday.manage');
                 </div>
             <?php endif; ?>
 
+            <!-- Standard Indian Bank-Style Saturday & Weekend Schedule Visual Card -->
+            <div class="card border-0 rounded-4 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+                        <div>
+                            <h6 class="font-heading fw-bold m-0 text-primary">
+                                <i class="bi bi-bank2 me-2"></i>Saturday & Weekend Office Calendar Rules
+                            </h6>
+                            <small class="text-muted">Standard Indian Bank-Style Saturday Schedule (2nd & 4th Saturday Holidays)</small>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1 fw-semibold small">Active Schedule</span>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-6 col-sm-4 col-md-2">
+                            <div class="sat-day-card working">
+                                <div class="fw-bold small text-body">1st Saturday</div>
+                                <div class="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 mt-1" style="font-size: 0.68rem;">Working Day</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-4 col-md-2">
+                            <div class="sat-day-card holiday">
+                                <div class="fw-bold small text-body">2nd Saturday</div>
+                                <div class="badge bg-danger-subtle text-danger rounded-pill px-2 py-0.5 mt-1" style="font-size: 0.68rem;">Bank Holiday</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-4 col-md-2">
+                            <div class="sat-day-card working">
+                                <div class="fw-bold small text-body">3rd Saturday</div>
+                                <div class="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 mt-1" style="font-size: 0.68rem;">Working Day</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-4 col-md-2">
+                            <div class="sat-day-card holiday">
+                                <div class="fw-bold small text-body">4th Saturday</div>
+                                <div class="badge bg-danger-subtle text-danger rounded-pill px-2 py-0.5 mt-1" style="font-size: 0.68rem;">Bank Holiday</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-4 col-md-2">
+                            <div class="sat-day-card working">
+                                <div class="fw-bold small text-body">5th Saturday</div>
+                                <div class="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 mt-1" style="font-size: 0.68rem;">Working Day</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-4 col-md-2">
+                            <div class="sat-day-card holiday">
+                                <div class="fw-bold small text-body">All Sundays</div>
+                                <div class="badge bg-secondary-subtle text-muted rounded-pill px-2 py-0.5 mt-1" style="font-size: 0.68rem;">Weekly Off</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="card-modern mb-4">
                 <div class="card-header-modern flex-wrap gap-3">
                     <div>

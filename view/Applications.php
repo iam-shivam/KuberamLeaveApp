@@ -1,15 +1,9 @@
 <?php 
 include("../model/LeaveApplicationModel.php"); 
+require_once("includes/security.php");
 
-if (!isset($_SESSION['officeUserName'])) {
-    header("Location: ../index.php");
-    exit();
-}
-
-if ($_SESSION['empType'] != 1 && $_SESSION['empType'] != 2) {
-    header("Location: LeaveApplication.php");
-    exit();
-}
+checkPermission('leave.recommend');
+$actingEmployeeCode = (string) $_SESSION['officeUserCode'];
 
 $pageTitle = "Kuberam Infotech | Pending Leave Applications";
 $pageHeaderTitle = "Pending Applications Approval";
@@ -48,7 +42,9 @@ include("includes/header.php");
 
                 <div class="card-body-modern p-0">
                     <?php
-                    if (isset($_SESSION['livApplicationDetailsForOneUserId'])) {
+                    if (isset($_SESSION['livApplicationDetailsForOneUserId'])
+                        && isset($_SESSION['livApplicationDetailsForOneUserCode'])
+                        && canAccessEmployeeInScope($_SESSION['livApplicationDetailsForOneUserCode'], 'leave.recommend', false)) {
                         $applicantUserId = $_SESSION['livApplicationDetailsForOneUserId'];
                         $applicantUserCodeNumber = $_SESSION['livApplicationDetailsForOneUserCode'];
                         unset($_SESSION['livApplicationDetailsForOneUserId']);
@@ -151,10 +147,12 @@ include("includes/header.php");
                                 <tbody>
                                     <?php
                                     $objLeaveApp = new LeaveApplication();
-                                    $result = $objLeaveApp->getLeaveForRecomandation();
+                                    $result = $objLeaveApp->getLeaveForRecomandation($actingEmployeeCode);
                                     $rowCount = 0;
+                                    $applicationsList = [];
                                     while ($row = mysqli_fetch_array($result)) {
                                         $rowCount++;
+                                        $applicationsList[] = $row;
                                     ?>
                                         <tr>
                                             <td class="text-muted small">

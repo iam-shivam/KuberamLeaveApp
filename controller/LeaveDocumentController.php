@@ -29,10 +29,7 @@ if (!$res || mysqli_num_rows($res) === 0) {
 $appRow = mysqli_fetch_assoc($res);
 $applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
 
-// Enforce ownership check or Admin/Super Admin permission
-if (!hasPermission('leave.view') && !isSuperAdmin()) {
-    checkOwnership($applicantCode);
-}
+checkOwnership($applicantCode, true);
 
 $relativePath = $appRow['lDocumentPath']; // e.g. uploads/leave_documents/leave_doc_...pdf
 if (empty($relativePath)) {

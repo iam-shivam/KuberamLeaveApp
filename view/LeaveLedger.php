@@ -111,12 +111,13 @@ $employeesRes = ($empType == 1 || $empType == 2) ? $objEmp->getAllEmp() : null;
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php
+                                 <?php
                                 $rowCount = 0;
                                 if ($ledgerRes) {
                                     while ($row = mysqli_fetch_array($ledgerRes)) {
                                         $rowCount++;
-                                        $txClass = ($row['transaction_type'] == 'CREDIT') ? 'approved' : (($row['transaction_type'] == 'DEBIT') ? 'rejected' : 'pending');
+                                        $txType = strtoupper($row['transaction_type'] ?? '');
+                                        $txBadgeClass = ($txType == 'CREDIT') ? 'credit' : (($txType == 'DEBIT') ? 'debit' : 'accrual');
                                 ?>
                                         <tr>
                                             <td class="text-muted small"><?php echo date('Y-m-d H:i', strtotime($row['created_at'])); ?></td>
@@ -128,7 +129,7 @@ $employeesRes = ($empType == 1 || $empType == 2) ? $objEmp->getAllEmp() : null;
                                                 <span class="badge bg-secondary-subtle text-body rounded-pill"><?php echo htmlspecialchars($row['lType'] ?? (($row['leave_type_id'] == 1) ? 'Sick Leave' : 'Annual Leave')); ?></span>
                                             </td>
                                             <td>
-                                                <span class="badge-status <?php echo $txClass; ?>"><?php echo htmlspecialchars($row['transaction_type']); ?></span>
+                                                <span class="badge-ledger-tx <?php echo $txBadgeClass; ?>"><?php echo htmlspecialchars($txType); ?></span>
                                             </td>
                                             <td class="fw-bold <?php echo ($row['transaction_type'] == 'CREDIT') ? 'text-success' : 'text-danger'; ?>">
                                                 <?php echo ($row['transaction_type'] == 'CREDIT' ? '+' : '-') . formatLeaveDays($row['days']); ?>

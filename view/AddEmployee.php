@@ -241,6 +241,9 @@ function generateCredentials() {
                                         <div class="input-group">
                                             <input type="text" class="form-control" placeholder="Temporary password..." name="empLoginPass" id="empLoginPass" required>
                                             <button type="button" onclick="generateCredentials()" class="btn btn-light border" title="Generate Password"><i class="bi bi-key"></i></button>
+                                            <button type="button" class="btn btn-outline-secondary password-toggle-btn" title="Hide password" aria-label="Hide password">
+                                                <i class="bi bi-eye-slash-fill"></i>
+                                            </button>
                                         </div>
                                     </div>
                                 </div>

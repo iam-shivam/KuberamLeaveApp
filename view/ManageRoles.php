@@ -239,7 +239,12 @@ $adminsRes = mysqli_query($conn, $adminsQuery);
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-md-6">
                             <label for="ePassword" class="form-label font-heading fw-semibold">Initial Password</label>
-                            <input type="password" name="ePassword" id="ePassword" class="form-control" placeholder="Minimum 6 characters" required>
+                            <div class="input-group">
+                                <input type="password" name="ePassword" id="ePassword" class="form-control" placeholder="Minimum 6 characters" required>
+                                <button type="button" class="btn btn-outline-secondary password-toggle-btn" title="Show password" aria-label="Show password">
+                                    <i class="bi bi-eye-fill"></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="role_id" class="form-label font-heading fw-semibold">Assign Role</label>

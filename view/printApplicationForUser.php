@@ -1,5 +1,33 @@
-<?php include("../model/LeaveApplicationModel.php"); ?>
 <?php
+require_once("includes/security.php");
+require_once("../model/LeaveApplicationModel.php");
+
+checkAuthenticated();
+
+$rawApplicationId = $_GET['id'] ?? null;
+$applicationId = filter_var($rawApplicationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if ($applicationId === false) {
+	http_response_code(400);
+	die('A valid leave application identifier is required.');
+}
+
+$authorizationModel = new LeaveApplication();
+$authorizationResult = $authorizationModel->empLastApplicationInfo(intval($applicationId));
+if (!$authorizationResult || !($authorizationRow = mysqli_fetch_assoc($authorizationResult))) {
+	http_response_code(404);
+	die('Leave application was not found.');
+}
+
+$applicationOwnerCode = (string) $authorizationRow['lEmployeeCodeNumberWhoApply'];
+$actingEmployeeCode = (string) $_SESSION['officeUserCode'];
+$requiredPermission = isSupervisorUser($actingEmployeeCode) ? 'leave.recommend' : 'leave.view';
+if (!hash_equals($actingEmployeeCode, $applicationOwnerCode)
+	&& !canAccessEmployeeInScope($applicationOwnerCode, $requiredPermission, false)) {
+	http_response_code(403);
+	die('Security Error: Access Denied.');
+}
+
+$_SESSION['livApplicationId'] = intval($applicationId);
 
 if (isset($_SESSION['livApplicationId'])) {
 	?>

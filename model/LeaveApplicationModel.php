@@ -6,6 +6,27 @@
 		//This variable discribes that, this user is exist in database or not .
 		var $CreatedOrNot;
 		var $check = 0;
+
+		private function getEmployeeScopeCondition($actorEmployeeCode, $requiredPermission, $employeeColumn)
+		{
+			require_once(__DIR__ . '/RbacModel.php');
+			$rbac = new RbacModel();
+			$employeeCodes = $rbac->getScopedEmployeeCodes((string) $actorEmployeeCode, $requiredPermission);
+
+			if ($employeeCodes === null) {
+				return ['condition' => '1 = 1', 'types' => '', 'params' => []];
+			}
+			if (empty($employeeCodes)) {
+				return ['condition' => '1 = 0', 'types' => '', 'params' => []];
+			}
+
+			$placeholders = implode(', ', array_fill(0, count($employeeCodes), '?'));
+			return [
+				'condition' => $employeeColumn . ' IN (' . $placeholders . ')',
+				'types' => str_repeat('s', count($employeeCodes)),
+				'params' => $employeeCodes,
+			];
+		}
 		//-----------------------Method for Create a new LeaveApplication		
 		function getSingleEmpInfo($empCodeName)
 		{
@@ -43,30 +64,43 @@
 			}
 		}
 		
-		function getLeaveForRecomandation()
+		function getLeaveForRecomandation($actorEmployeeCode = '')
 		{
-			$sql = "SELECT ld.lType, emp.eFirstName, liv.lEmployeeCodeNumberWhoApply, emp.eLastName, liv.lId, liv.lApplyDate, liv.lTotalLeaveDays, liv.lLeaveFromDate, liv.lLeaveToDate, liv.lTotalLeaveDaysRemain 
+			$scope = $this->getEmployeeScopeCondition($actorEmployeeCode, 'leave.recommend', 'liv.lEmployeeCodeNumberWhoApply');
+			$sql = "SELECT liv.*, ld.lType, emp.eFirstName, emp.eLastName
 			        FROM employeeleaveapplicationdetails liv 
 			        INNER JOIN employeeinfo emp ON liv.lEmployeeCodeNumberWhoApply = emp.eEmployeeCodeNumber 
 			        INNER JOIN leavedetails ld ON liv.lLeaveId = ld.lId 
-			        WHERE lIsRecomanded = 0";
-			return $this->executePrepared($sql);
+			        WHERE liv.lIsRecomanded = 0 AND liv.lIsApproved = 0
+			          AND " . $scope['condition'] . "
+			        ORDER BY liv.lId ASC";
+			return $this->executePrepared($sql, $scope['types'], $scope['params']);
+		}
+
+		function getForRecomandationNumber($actorEmployeeCode = '')
+		{
+			$scope = $this->getEmployeeScopeCondition($actorEmployeeCode, 'leave.recommend', 'liv.lEmployeeCodeNumberWhoApply');
+			$sql = "SELECT COUNT(liv.lIsRecomanded) AS recommendation_count
+			        FROM employeeleaveapplicationdetails liv
+			        WHERE liv.lIsRecomanded = 0 AND liv.lIsApproved = 0
+			          AND " . $scope['condition'];
+			return $this->executePrepared($sql, $scope['types'], $scope['params']);
 		}
 		
 		function getRecomand($livId,$livRecomandBy)
 		{
-			$this->check=0;
-			$sql = "UPDATE employeeleaveapplicationdetails SET lIsRecomanded = 1, lWhoRecomand = ? WHERE lId = ?";
-			$result = $this->executePrepared($sql, "si", [$livRecomandBy, $livId]);
-			if($result)
-			{
-				$this->CreatedOrNot = 1;
-				$this->check = 1;				
-			}
-			if($this->check==0)
-			{
-				$this->CreatedOrNot=0;
-			}
+			$conn = $this->getConnection();
+			$sql = "UPDATE employeeleaveapplicationdetails
+			        SET lIsRecomanded = 1, lWhoRecomand = ?
+			        WHERE lId = ? AND lIsApproved = 0 AND lIsRecomanded = 0
+			        AND lEmployeeCodeNumberWhoApply <> ?";
+			$stmt = mysqli_prepare($conn, $sql);
+			mysqli_stmt_bind_param($stmt, "sis", $livRecomandBy, $livId, $livRecomandBy);
+			$result = mysqli_stmt_execute($stmt);
+			$this->CreatedOrNot = $result && mysqli_stmt_affected_rows($stmt) === 1 ? 1 : 0;
+			$this->check = $this->CreatedOrNot;
+			mysqli_stmt_close($stmt);
+			mysqli_close($conn);
 		}
 		
 		function getEditForRecomand($livApplicationUserId,$livRecomandBy)
@@ -85,47 +119,56 @@
 			}
 		}
 		
-		function getRecomandedApplication()
+		function getRecomandedApplication($actorEmployeeCode = '')
 		{
-			$sql = "SELECT ld.lType, emp.eFirstName, emp.eLastName, liv.lId, liv.lApplyDate, liv.lTotalLeaveDays, liv.lLeaveFromDate, liv.lLeaveToDate, liv.lTotalLeaveDaysRemain 
+			$scope = $this->getEmployeeScopeCondition($actorEmployeeCode, 'leave.approve', 'liv.lEmployeeCodeNumberWhoApply');
+			$sql = "SELECT liv.*, ld.lType, emp.eFirstName, emp.eLastName
 			        FROM employeeleaveapplicationdetails liv 
 			        INNER JOIN employeeinfo emp ON liv.lEmployeeCodeNumberWhoApply = emp.eEmployeeCodeNumber 
 			        INNER JOIN leavedetails ld ON liv.lLeaveId = ld.lId 
-			        WHERE lIsRecomanded = 1 AND lIsApproved = 0";
-			return $this->executePrepared($sql);
+			        WHERE liv.lIsRecomanded = 1 AND liv.lIsApproved = 0
+			          AND " . $scope['condition'] . "
+			        ORDER BY liv.lId ASC";
+			return $this->executePrepared($sql, $scope['types'], $scope['params']);
+		}
+
+		function getRecomandationNumber($actorEmployeeCode = '')
+		{
+			$scope = $this->getEmployeeScopeCondition($actorEmployeeCode, 'leave.approve', 'liv.lEmployeeCodeNumberWhoApply');
+			$sql = "SELECT COUNT(liv.lIsRecomanded) AS recommendation_count
+			        FROM employeeleaveapplicationdetails liv
+			        WHERE liv.lIsRecomanded = 1 AND liv.lIsApproved = 0
+			          AND " . $scope['condition'];
+			return $this->executePrepared($sql, $scope['types'], $scope['params']);
 		}
 		
 		function getApproved($livId,$livApprovedBy)
 		{
-			$this->check=0;
-			$_SESSION['livApplicationId'] = $livId;
-			$sql = "UPDATE employeeleaveapplicationdetails SET lIsApproved = 1, lWhoApproved = ? WHERE lId = ?";
-			$result = $this->executePrepared($sql, "si", [$livApprovedBy, $livId]);
-			if($result)
-			{
-				$this->CreatedOrNot = 1;
-				$this->check = 1;				
+			require_once(__DIR__ . '/LeaveDecisionService.php');
+			$decisionService = new LeaveDecisionService();
+			$result = $decisionService->approveFinal($livId, $livApprovedBy);
+			$this->CreatedOrNot = !empty($result['success']) ? 1 : 0;
+			$this->check = $this->CreatedOrNot;
+			if ($this->CreatedOrNot) {
+				$_SESSION['livApplicationId'] = $livId;
 			}
-			if($this->check==0)
-			{
-				$this->CreatedOrNot=0;
-			}
+			return $result;
 		}
 		
-		function notApproved($livId)
+		function notApproved($livId, $rejectedBy)
 		{
-			$this->check=0;
-			$sql = "DELETE FROM employeeleaveapplicationdetails WHERE lId = ?";
-			$result = $this->executePrepared($sql, "i", [$livId]);
-			if($result)
-			{
-				$this->CreatedOrNot = 1;
-				$this->check = 1;				
-			}
-			if($this->check==0)
-			{
-				$this->CreatedOrNot=0;
-			}
+			$conn = $this->getConnection();
+			$sql = "UPDATE employeeleaveapplicationdetails
+			        SET lIsApproved = -1, lIsRecomanded = -1, lWhoApproved = ?
+			        WHERE lId = ? AND lIsApproved = 0 AND lIsRecomanded = 1
+			        AND lEmployeeCodeNumberWhoApply <> ?";
+			$stmt = mysqli_prepare($conn, $sql);
+			mysqli_stmt_bind_param($stmt, "sis", $rejectedBy, $livId, $rejectedBy);
+			$result = mysqli_stmt_execute($stmt);
+			$this->CreatedOrNot = $result && mysqli_stmt_affected_rows($stmt) === 1 ? 1 : 0;
+			$this->check = $this->CreatedOrNot;
+			mysqli_stmt_close($stmt);
+			mysqli_close($conn);
 		}
 		
 		function leaveDue($applicantUserCodeNumber,$livLeaveId)
@@ -282,71 +325,11 @@
 		/**
 		 * Transaction-safe Leave Application Cancellation
 		 */
-		public function cancelLeaveApplication($applicationId, $userCode, $reason = '')
+		public function cancelLeaveApplication($applicationId, $userCode, $reason = '', $canCancelOthers = false)
 		{
-			$conn = $this->getConnection();
-			$appId = intval($applicationId);
-			$safeCanceller = mysqli_real_escape_string($conn, $userCode);
-			$safeReason = mysqli_real_escape_string($conn, $reason);
-
-			// Fetch application details
-			$sql = "SELECT * FROM `employeeleaveapplicationdetails` WHERE `lId` = $appId LIMIT 1";
-			$res = mysqli_query($conn, $sql);
-			if (!$res || mysqli_num_rows($res) == 0) {
-				return ['success' => false, 'message' => 'Leave application not found.'];
-			}
-
-			$appRow = mysqli_fetch_assoc($res);
-			$applicantCode = $appRow['lEmployeeCodeNumberWhoApply'];
-			$leaveTypeId = intval($appRow['lLeaveId']);
-			$days = floatval($appRow['lTotalLeaveDays']);
-			$currentStatus = intval($appRow['lIsApproved']);
-
-			// Double cancellation check
-			if ($currentStatus === -2) {
-				return ['success' => false, 'message' => 'This leave application has already been cancelled.'];
-			}
-
-			// Rejection check
-			if ($currentStatus === -1) {
-				return ['success' => false, 'message' => 'Cannot cancel a rejected leave application.'];
-			}
-
-			// Transaction safety
-			mysqli_begin_transaction($conn);
-
-			try {
-				// If status was APPROVED (1), restore deducted balance
-				if ($currentStatus === 1) {
-					$objCredit = new LeaveCreditModel();
-					$restored = $objCredit->restoreOnCancellation($applicantCode, $leaveTypeId, $days, $appId, $safeCanceller);
-					if (!$restored) {
-						throw new Exception("Failed to restore leave balance on cancellation.");
-					}
-				}
-
-				// Update application status to CANCELLED (-2)
-				$upSql = "UPDATE `employeeleaveapplicationdetails` 
-				          SET `lIsApproved` = -2, `lIsRecomanded` = -2, `lCancelledBy` = '$safeCanceller', `lCancelDate` = NOW(), `lCancelReason` = '$safeReason' 
-				          WHERE `lId` = $appId";
-				if (!mysqli_query($conn, $upSql)) {
-					throw new Exception("Failed to update application status to CANCELLED.");
-				}
-
-				// Write to audit log if not already written by restoreOnCancellation
-				if ($currentStatus !== 1) {
-					$ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-					$auditSql = "INSERT INTO `leave_balance_audit` (`action`, `created_by`, `target_employee`, `leave_type_id`, `details`, `ip_address`)
-					             VALUES ('LEAVE_CANCELLED', '$safeCanceller', '$applicantCode', $leaveTypeId, 'Pending Application Ref #$appId cancelled by $safeCanceller. Reason: $safeReason', '$ip')";
-					mysqli_query($conn, $auditSql);
-				}
-
-				mysqli_commit($conn);
-				return ['success' => true, 'message' => 'Leave application cancelled successfully.'];
-			} catch (Exception $e) {
-				mysqli_rollback($conn);
-				return ['success' => false, 'message' => $e->getMessage()];
-			}
+			require_once(__DIR__ . '/LeaveDecisionService.php');
+			$decisionService = new LeaveDecisionService();
+			return $decisionService->cancel($applicationId, $userCode, $reason, $canCancelOthers);
 		}
 
 		/**
@@ -363,7 +346,7 @@
 			} elseif ($statusFilter === 'APPROVED') {
 				$conds[] = "eld.`lIsApproved` = 1";
 			} elseif ($statusFilter === 'REJECTED') {
-				$conds[] = "eld.`lIsApproved` = -1 OR eld.`lIsRecomanded` = -1";
+				$conds[] = "(eld.`lIsApproved` = -1 OR eld.`lIsRecomanded` = -1)";
 			} elseif ($statusFilter === 'CANCELLED') {
 				$conds[] = "eld.`lIsApproved` = -2";
 			}

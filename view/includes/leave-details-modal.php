@@ -25,8 +25,14 @@ $currentUserCode = $_SESSION['officeUserCode'] ?? '';
 $userRoleId = $_SESSION['role_id'] ?? ($_SESSION['empType'] ?? 3);
 $isSuperAdmin = ($userRoleId == 1);
 $isAdmin = ($userRoleId == 2 || $isSuperAdmin);
-$canApprove = function_exists('hasPermission') ? (hasPermission('leave.approve') || $isSuperAdmin) : $isAdmin;
+$isSupervisor = function_exists('isSupervisorUser') && isSupervisorUser($currentUserCode);
+$canRecommend = function_exists('canAccessEmployeeInScope') && canAccessEmployeeInScope($applicantCode, 'leave.recommend', false);
+$canApprove = function_exists('hasPermission') ? hasPermission('leave.approve') : $isAdmin;
+$canReject = function_exists('hasPermission') ? hasPermission('leave.reject') : $isSuperAdmin;
 $isOwner = ($applicantCode === $currentUserCode);
+$hasDocumentPermissions = function_exists('hasPermission') && hasPermission('document.view') && hasPermission('document.download');
+$canViewAttachment = $isOwner || ($hasDocumentPermissions && (!$isSupervisor || canAccessEmployeeInScope($applicantCode, 'document.view', false)));
+$canPrint = $isOwner || ($isSupervisor ? $canRecommend : (function_exists('hasPermission') && hasPermission('leave.view')));
 ?>
 
 <div class="modal fade" id="leaveAppModal_<?php echo $lId; ?>" tabindex="-1" aria-labelledby="leaveAppModalLabel_<?php echo $lId; ?>" aria-hidden="true">
@@ -89,10 +95,12 @@ $isOwner = ($applicantCode === $currentUserCode);
                             <small class="text-muted d-block fw-semibold uppercase mb-1" style="font-size: 0.75rem;">Submitted Date & Supporting Doc</small>
                             <div class="small text-dark mb-1"><i class="bi bi-calendar3 me-1"></i>Applied: <?php echo $applyDate; ?></div>
                             <div>
-                                <?php if ($hasDoc): ?>
+                                <?php if ($hasDoc && $canViewAttachment): ?>
                                     <a href="../controller/LeaveDocumentController.php?id=<?php echo $lId; ?>" target="_blank" class="btn btn-sm btn-outline-info rounded-pill px-3 py-0">
                                         <i class="bi bi-paperclip me-1"></i>View Attachment
                                     </a>
+                                <?php elseif ($hasDoc): ?>
+                                    <span class="text-muted small">Attachment restricted</span>
                                 <?php else: ?>
                                     <span class="text-muted small">No document attached</span>
                                 <?php endif; ?>
@@ -119,16 +127,18 @@ $isOwner = ($applicantCode === $currentUserCode);
                     <?php if (function_exists('renderCsrfField')) renderCsrfField(); ?>
 
                     <!-- Contextual Actions -->
-                    <?php if ($isAppr === 0 && $isRecom === 0 && $canApprove): ?>
+                    <?php if ($isAppr === 0 && $isRecom === 0 && $canRecommend && !$isOwner): ?>
                         <button type="submit" name="btnRecomand" value="<?php echo $lId; ?>" class="btn btn-success rounded-3">
                             <i class="bi bi-hand-thumbs-up me-1"></i>Recommend
                         </button>
                     <?php endif; ?>
 
-                    <?php if ($isAppr === 0 && $canApprove): ?>
+                    <?php if ($isAppr === 0 && $isRecom === 1 && $canApprove && !$isOwner): ?>
                         <button type="submit" name="btnApproved" value="<?php echo $lId; ?>" class="btn btn-primary rounded-3">
                             <i class="bi bi-check-circle me-1"></i>Approve
                         </button>
+                    <?php endif; ?>
+                    <?php if ($isAppr === 0 && $isRecom === 1 && $canReject && !$isOwner): ?>
                         <button type="submit" name="btnNotApproved" value="<?php echo $lId; ?>" class="btn btn-danger rounded-3">
                             <i class="bi bi-x-circle me-1"></i>Reject
                         </button>
@@ -140,9 +150,11 @@ $isOwner = ($applicantCode === $currentUserCode);
                         </button>
                     <?php endif; ?>
 
-                    <a href="printApplicationForUser.php?id=<?php echo $lId; ?>" target="_blank" class="btn btn-outline-secondary rounded-3">
-                        <i class="bi bi-printer me-1"></i>Print
-                    </a>
+                    <?php if ($canPrint): ?>
+                        <a href="printApplicationForUser.php?id=<?php echo $lId; ?>" target="_blank" class="btn btn-outline-secondary rounded-3">
+                            <i class="bi bi-printer me-1"></i>Print
+                        </a>
+                    <?php endif; ?>
                     <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Close</button>
                 </form>
             </div>

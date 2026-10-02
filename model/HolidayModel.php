@@ -44,14 +44,9 @@ class HolidayModel extends DbOperation
         $objSetting = new SystemSetting();
         $raw        = $objSetting->getSetting('saturday_holiday_weeks', $sentinel);
 
-        // Key has never been written to the database → use the default schedule
-        if ($raw === $sentinel) {
-            return [1, 3, 5];
-        }
-
-        // Admin explicitly saved an empty value → all Saturdays are working days
-        if ($raw === '') {
-            return [];
+        // Key has never been written to the database or is blank → use default bank schedule [2, 4]
+        if ($raw === $sentinel || $raw === '') {
+            return [2, 4];
         }
 
         // Parse valid tokens
@@ -67,9 +62,9 @@ class HolidayModel extends DbOperation
         $weeks = array_unique($weeks);
         sort($weeks);
 
-        // If every stored token was invalid, treat the record as unconfigured
+        // If every stored token was invalid, treat as default bank schedule [2, 4]
         if (empty($weeks)) {
-            return [1, 3, 5];
+            return [2, 4];
         }
 
         return $weeks;

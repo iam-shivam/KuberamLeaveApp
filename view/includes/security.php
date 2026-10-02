@@ -8,8 +8,6 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-require_once(__DIR__ . "/../../model/RbacModel.php");
-
 // HTTP Security Headers
 header("X-Content-Type-Options: nosniff");
 header("X-Frame-Options: SAMEORIGIN");
@@ -44,15 +42,52 @@ function hasPermission($permissionKey) {
         return false;
     }
     $empCode = $_SESSION['officeUserCode'];
-    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
-    
-    // Super Admin override (Role ID 1 or EmpType 1)
-    if ($roleId === 1 || (isset($_SESSION['empType']) && $_SESSION['empType'] == 1)) {
-        return true;
-    }
 
+    require_once(__DIR__ . "/../../model/RbacModel.php");
     $rbac = new RbacModel();
     return $rbac->hasPermission($empCode, $permissionKey);
+}
+
+function isSupervisorUser($employeeCode = null) {
+    $actorEmployeeCode = $employeeCode === null
+        ? (isset($_SESSION['officeUserCode']) ? (string) $_SESSION['officeUserCode'] : '')
+        : (string) $employeeCode;
+    if ($actorEmployeeCode === '') {
+        return false;
+    }
+
+    require_once(__DIR__ . "/../../model/RbacModel.php");
+    $rbac = new RbacModel();
+    return $rbac->isSupervisor($actorEmployeeCode);
+}
+
+function canAccessEmployeeInScope($targetEmployeeCode, $requiredPermission, $allowSelf = true) {
+    $actorEmployeeCode = isset($_SESSION['officeUserCode']) ? (string) $_SESSION['officeUserCode'] : '';
+    if ($actorEmployeeCode === '') {
+        return false;
+    }
+
+    require_once(__DIR__ . "/../../model/RbacModel.php");
+    $rbac = new RbacModel();
+    return $rbac->canAccessEmployeeInScope(
+        $actorEmployeeCode,
+        (string) $targetEmployeeCode,
+        (string) $requiredPermission,
+        (bool) $allowSelf
+    );
+}
+
+function checkEmployeeScope($targetEmployeeCode, $requiredPermission, $allowSelf = true) {
+    checkAuthenticated();
+    if (!canAccessEmployeeInScope($targetEmployeeCode, $requiredPermission, $allowSelf)) {
+        http_response_code(403);
+        die("Security Error: Access Denied. You are not authorized to access this employee record.");
+    }
+}
+
+function isSuperAdmin() {
+    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
+    return $roleId === 1 || (isset($_SESSION['empType']) && intval($_SESSION['empType']) === 1);
 }
 
 /**
@@ -75,16 +110,27 @@ function checkRoles($allowedRoles) {
     }
 }
 
-function checkOwnership($resourceEmployeeCode) {
+function checkOwnership($resourceEmployeeCode, $allowSupervisorScope = false) {
     checkAuthenticated();
-    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
-    if ($roleId == 1 || $roleId == 2 || hasPermission('document.view') || hasPermission('employee.view')) {
-        return; // Admins/Coordinators can access if authorized by permissions
+    $actingEmployeeCode = isset($_SESSION['officeUserCode']) ? (string) $_SESSION['officeUserCode'] : '';
+    $ownerEmployeeCode = (string) $resourceEmployeeCode;
+
+    if ($actingEmployeeCode !== '' && hash_equals($actingEmployeeCode, $ownerEmployeeCode)) {
+        return;
     }
-    if (!isset($_SESSION['officeUserCode']) || $_SESSION['officeUserCode'] !== $resourceEmployeeCode) {
-        http_response_code(403);
-        die("Security Error: Access Denied. You are not authorized to access another employee's resource.");
+
+    if (hasPermission('document.view') && hasPermission('document.download')) {
+        if (!isSupervisorUser()) {
+            return;
+        }
+
+        if ($allowSupervisorScope && canAccessEmployeeInScope($ownerEmployeeCode, 'document.view', false)) {
+            return;
+        }
     }
+
+    http_response_code(403);
+    die("Security Error: Access Denied. You are not authorized to access this document.");
 }
 
 if (!function_exists('logAuditEvent')) {
@@ -129,28 +175,55 @@ $_SESSION['LAST_ACTIVITY'] = time();
 
 // First-Login Guard: Force Password Change
 $currentScript = basename($_SERVER['PHP_SELF']);
-if (isset($_SESSION['requirePasswordChange']) && $_SESSION['requirePasswordChange'] == 1 && $currentScript !== 'changePassword.php' && $currentScript !== 'UserController.php' && $currentScript !== 'LogoutController.php') {
-    $redirectUrl = file_exists('changePassword.php') ? 'changePassword.php' : (file_exists('view/changePassword.php') ? 'view/changePassword.php' : '../view/changePassword.php');
-    header("Location: " . $redirectUrl);
-    exit();
+if (isset($_SESSION['requirePasswordChange']) && $_SESSION['requirePasswordChange'] == 1) {
+    $allowedPasswordChangeScripts = ['changePassword.php', 'UserController.php', 'LogoutController.php'];
+    if (!in_array($currentScript, $allowedPasswordChangeScripts)) {
+        $redirectUrl = file_exists('changePassword.php') ? 'changePassword.php' : (file_exists('view/changePassword.php') ? 'view/changePassword.php' : '../view/changePassword.php');
+        header("Location: " . $redirectUrl);
+        exit();
+    }
 }
 
-// First-Login Guard: Force Onboarding for Employees with INCOMPLETE status
-if (isset($_SESSION['isLogin']) && $_SESSION['isLogin'] == 1 && isset($_SESSION['onboarding_status']) && $_SESSION['onboarding_status'] === 'INCOMPLETE') {
-    $exemptScripts = ['Onboarding.php', 'OnboardingController.php', 'LogoutController.php', 'changePassword.php', 'UserController.php', 'DocumentController.php'];
-    if (!in_array($currentScript, $exemptScripts)) {
-        $onboardingUrl = file_exists('Onboarding.php') ? 'Onboarding.php' : (file_exists('view/Onboarding.php') ? 'view/Onboarding.php' : '../view/Onboarding.php');
-        header("Location: " . $onboardingUrl);
-        exit();
+// First-Login & Verification Workflow Guard for Authenticated Accounts
+if (isset($_SESSION['isLogin']) && $_SESSION['isLogin'] == 1) {
+    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
+    // Super Admin (Role 1) & HR Admin (Role 2) are exempt from onboarding workflow restrictions
+    if ($roleId != 1 && $roleId != 2) {
+        $onboardingStatus = isset($_SESSION['onboarding_status']) ? $_SESSION['onboarding_status'] : 'COMPLETED';
+
+        if ($onboardingStatus === 'INCOMPLETE' || $onboardingStatus === 'REJECTED') {
+            $exemptScripts = ['Onboarding.php', 'OnboardingController.php', 'LogoutController.php', 'changePassword.php', 'UserController.php', 'DocumentController.php'];
+            if (!in_array($currentScript, $exemptScripts)) {
+                $_SESSION['onboarding_nav_blocked'] = "Please first complete your details or info before accessing other pages.";
+                $onboardingUrl = file_exists('Onboarding.php') ? 'Onboarding.php' : (file_exists('view/Onboarding.php') ? 'view/Onboarding.php' : '../view/Onboarding.php');
+                header("Location: " . $onboardingUrl);
+                exit();
+            }
+        } elseif ($onboardingStatus === 'PENDING_VERIFICATION') {
+            $exemptScripts = ['OnboardingStatus.php', 'OnboardingController.php', 'LogoutController.php', 'changePassword.php', 'UserController.php', 'DocumentController.php'];
+            if (!in_array($currentScript, $exemptScripts)) {
+                $statusUrl = file_exists('OnboardingStatus.php') ? 'OnboardingStatus.php' : (file_exists('view/OnboardingStatus.php') ? 'view/OnboardingStatus.php' : '../view/OnboardingStatus.php');
+                header("Location: " . $statusUrl);
+                exit();
+            }
+        } elseif ($onboardingStatus === 'APPROVED' || $onboardingStatus === 'COMPLETED') {
+            if ($currentScript === 'OnboardingStatus.php') {
+                $dashUrl = file_exists('LeaveApplication.php') ? 'LeaveApplication.php' : (file_exists('view/LeaveApplication.php') ? 'view/LeaveApplication.php' : '../view/LeaveApplication.php');
+                header("Location: " . $dashUrl);
+                exit();
+            }
+        }
     }
 }
 
 // CSRF Token Helpers
 if (empty($_SESSION['csrf_token'])) {
-    if (function_exists('random_bytes')) {
+    try {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-    } else {
-        $_SESSION['csrf_token'] = md5(uniqid(rand(), true));
+    } catch (Throwable $e) {
+        error_log('Unable to initialize CSRF protection: ' . get_class($e));
+        http_response_code(500);
+        die('Security protection could not be initialized.');
     }
 }
 
@@ -164,12 +237,10 @@ function renderCsrfField() {
 }
 
 function verifyCsrfToken() {
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $token = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
-        if (empty($token) || !hash_equals($_SESSION['csrf_token'], $token)) {
-            http_response_code(403);
-            die("Security Error: Invalid CSRF Token verification failed.");
-        }
+    $token = isset($_POST['csrf_token']) && is_string($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
+    if (empty($token) || !hash_equals((string) $_SESSION['csrf_token'], $token)) {
+        http_response_code(403);
+        die('Security Error: Invalid CSRF token.');
     }
 }
 

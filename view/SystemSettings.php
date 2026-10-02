@@ -150,19 +150,19 @@ $settings = $objSetting->getAllSettings();
                                     Explicit dates added in the Holiday Calendar always override this schedule.
                                 </p>
                                 <?php
-                                // Parse the stored setting; fall back to 1,3,5 only for display
+                                // Parse the stored setting; fall back to 2,4 (Indian Bank Schedule) for display
                                 $storedRaw = $settings['saturday_holiday_weeks'] ?? null;
-                                if ($storedRaw === null) {
-                                    // Key not yet in DB — show the default visually
-                                    $displayWeeks = [1, 3, 5];
-                                } elseif ($storedRaw === '') {
-                                    // Explicitly saved as all-working
-                                    $displayWeeks = [];
+                                if ($storedRaw === null || $storedRaw === '') {
+                                    // Default to 2nd and 4th Saturday as holidays
+                                    $displayWeeks = [2, 4];
                                 } else {
                                     $displayWeeks = array_filter(
                                         array_map('intval', explode(',', $storedRaw)),
                                         fn($v) => $v >= 1 && $v <= 5
                                     );
+                                    if (empty($displayWeeks)) {
+                                        $displayWeeks = [2, 4];
+                                    }
                                 }
                                 $saturdayLabels = [
                                     1 => '1st Saturday',
@@ -219,8 +219,13 @@ $settings = $objSetting->getAllSettings();
                                         <input type="text" name="smtp_username" value="<?php echo htmlspecialchars($settings['smtp_username'] ?? 'kuberaminfotech@gmail.com'); ?>" class="form-control" placeholder="e.g. user@gmail.com" required>
                                     </div>
                                     <div class="col-12 col-md-6">
-                                        <label class="form-label font-heading fw-semibold">SMTP Password</label>
-                                        <input type="password" name="smtp_password" value="" class="form-control" placeholder="<?php echo empty($settings['smtp_password']) ? 'Enter SMTP password or app password' : '••••••••'; ?>">
+                                        <label for="smtp_password" class="form-label font-heading fw-semibold">SMTP Password</label>
+                                        <div class="input-group">
+                                            <input type="password" name="smtp_password" id="smtp_password" value="" class="form-control" placeholder="<?php echo empty($settings['smtp_password']) ? 'Enter SMTP password or app password' : '••••••••'; ?>">
+                                            <button type="button" class="btn btn-outline-secondary password-toggle-btn" title="Show password" aria-label="Show password">
+                                                <i class="bi bi-eye-fill"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label font-heading fw-semibold">From Email Address</label>

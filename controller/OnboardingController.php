@@ -6,6 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once(__DIR__ . "/../view/includes/security.php");
 require_once(__DIR__ . "/../model/OnboardingModel.php");
 require_once(__DIR__ . "/../model/EmployeeModel.php");
+require_once(__DIR__ . "/../model/NotificationModel.php");
 require_once(__DIR__ . "/../model/vendorSwiftMailerModel.php");
 
 checkAuthenticated();
@@ -13,11 +14,73 @@ verifyCsrfToken();
 
 $empCode = $_SESSION['officeUserCode'];
 $onboardingModel = new OnboardingModel();
+$notificationModel = new NotificationModel();
+
+// Helper for file upload handling
+function processOnboardingFileUpload($fileInputName, $docType, $empCode, $onboardingModel, $isMandatory = false) {
+    if (isset($_FILES[$fileInputName]) && $_FILES[$fileInputName]['error'] === UPLOAD_ERR_OK) {
+        $file = $_FILES[$fileInputName];
+        $maxSize = 5 * 1024 * 1024; // 5 MB
+
+        if ($file['size'] > $maxSize) {
+            $_SESSION['onboardingError'] = "File size for $docType exceeds maximum limit of 5MB.";
+            header("Location: ../view/Onboarding.php");
+            exit();
+        }
+
+        $allowedExts = ['pdf', 'jpg', 'jpeg', 'png'];
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+        if (!in_array($ext, $allowedExts)) {
+            $_SESSION['onboardingError'] = "Invalid file format for $docType. Allowed formats are PDF, JPG, JPEG, and PNG.";
+            header("Location: ../view/Onboarding.php");
+            exit();
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = finfo_file($finfo, $file['tmp_name']);
+        finfo_close($finfo);
+
+        $allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'image/pjpeg'];
+        if (!in_array($mime, $allowedMimes)) {
+            $_SESSION['onboardingError'] = "Security Warning: File content type validation failed for $docType.";
+            header("Location: ../view/Onboarding.php");
+            exit();
+        }
+
+        $subFolder = strtolower($docType);
+        $secureDir = __DIR__ . "/../uploads/" . $subFolder . "/";
+        if (!file_exists($secureDir)) {
+            @mkdir($secureDir, 0755, true);
+        }
+
+        $randomName = $subFolder . "_" . bin2hex(random_bytes(16)) . "." . $ext;
+        $targetPath = $secureDir . $randomName;
+
+        if (move_uploaded_file($file['tmp_name'], $targetPath)) {
+            $onboardingModel->saveDocument($empCode, $docType, "uploads/" . $subFolder . "/" . $randomName, $file['name'], $file['size'], $mime);
+            return true;
+        } else {
+            $_SESSION['onboardingError'] = "Failed to store $docType document securely. Please try again.";
+            header("Location: ../view/Onboarding.php");
+            exit();
+        }
+    } elseif ($isMandatory) {
+        $existingDocsRes = $onboardingModel->getEmployeeDocuments($empCode, $docType);
+        if (!$existingDocsRes || mysqli_num_rows($existingDocsRes) === 0) {
+            $_SESSION['onboardingError'] = "$docType document upload is mandatory for onboarding completion.";
+            header("Location: ../view/Onboarding.php");
+            exit();
+        }
+    }
+    return false;
+}
 
 // 1. Submit Onboarding Form (btnSubmitOnboarding)
 if (isset($_POST['btnSubmitOnboarding'])) {
     $phonePersonal = trim($_POST['ePhoneNumberPersonal'] ?? '');
     $presentAddress = trim($_POST['ePresentAddress'] ?? '');
+    $permanentAddress = trim($_POST['eParmanentAddress'] ?? '');
     $accountHolder = trim($_POST['account_holder_name'] ?? '');
     $bankName = trim($_POST['bank_name'] ?? '');
     $accountNumber = trim($_POST['account_number'] ?? '');
@@ -30,89 +93,120 @@ if (isset($_POST['btnSubmitOnboarding'])) {
         exit();
     }
 
+    // Update Employee profile fields if present
+    if (!empty($phonePersonal) || !empty($presentAddress) || !empty($permanentAddress)) {
+        $empModel = new Employee();
+        $upSql = "UPDATE `employeeinfo` SET `ePhoneNumberPersonal` = ?, `ePresentAddress` = ?, `eParmanentAddress` = ? WHERE `eEmployeeCodeNumber` = ?";
+        $empModel->executePrepared($upSql, "ssss", [$phonePersonal, $presentAddress, $permanentAddress, $empCode]);
+    }
+
     // Save Bank Details
     $onboardingModel->saveBankDetails($empCode, $accountHolder, $bankName, $accountNumber, $ifscCode);
 
-    // Process Aadhaar Upload if provided
-    if (isset($_FILES['aadhaar_file']) && $_FILES['aadhaar_file']['error'] === UPLOAD_ERR_OK) {
-        $file = $_FILES['aadhaar_file'];
-        $maxSize = 5 * 1024 * 1024; // 5 MB
+    // Process Document Uploads (Aadhaar or Identity Proof both satisfy mandatory proof)
+    $hasIdUpload = (isset($_FILES['identity_doc']) && $_FILES['identity_doc']['error'] === UPLOAD_ERR_OK);
+    $hasAadhaarUpload = (isset($_FILES['aadhaar_file']) && $_FILES['aadhaar_file']['error'] === UPLOAD_ERR_OK);
 
-        if ($file['size'] > $maxSize) {
-            $_SESSION['onboardingError'] = "Aadhaar file size exceeds maximum limit of 5MB.";
-            header("Location: ../view/Onboarding.php");
-            exit();
-        }
+    $existingIdDoc = $onboardingModel->getEmployeeDocuments($empCode, 'IDENTITY_PROOF');
+    $existingAadhaar = $onboardingModel->getEmployeeDocuments($empCode, 'AADHAAR');
+    $hasExistingId = ($existingIdDoc && mysqli_num_rows($existingIdDoc) > 0);
+    $hasExistingAadhaar = ($existingAadhaar && mysqli_num_rows($existingAadhaar) > 0);
 
-        $allowedExts = ['pdf', 'jpg', 'jpeg', 'png'];
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-
-        if (!in_array($ext, $allowedExts)) {
-            $_SESSION['onboardingError'] = "Invalid file format. Allowed formats are PDF, JPG, JPEG, and PNG.";
-            header("Location: ../view/Onboarding.php");
-            exit();
-        }
-
-        // Server-side MIME validation
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = finfo_file($finfo, $file['tmp_name']);
-        finfo_close($finfo);
-
-        $allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'image/pjpeg'];
-        if (!in_array($mime, $allowedMimes)) {
-            $_SESSION['onboardingError'] = "Security Warning: File content type validation failed.";
-            header("Location: ../view/Onboarding.php");
-            exit();
-        }
-
-        // Generate randomized secure filename
-        $secureDir = __DIR__ . "/../uploads/aadhaar/";
-        if (!file_exists($secureDir)) {
-            @mkdir($secureDir, 0755, true);
-        }
-
-        $randomName = "aadhaar_" . bin2hex(random_bytes(16)) . "." . $ext;
-        $targetPath = $secureDir . $randomName;
-
-        if (move_uploaded_file($file['tmp_name'], $targetPath)) {
-            $onboardingModel->saveDocument($empCode, 'AADHAAR', "uploads/aadhaar/" . $randomName, $file['name'], $file['size'], $mime);
-        } else {
-            $_SESSION['onboardingError'] = "Failed to store Aadhaar document securely. Please try again.";
-            header("Location: ../view/Onboarding.php");
-            exit();
-        }
-    } else {
-        // Verify if employee already submitted Aadhaar
-        $existingDocsRes = $onboardingModel->getEmployeeDocuments($empCode, 'AADHAAR');
-        if (!$existingDocsRes || mysqli_num_rows($existingDocsRes) === 0) {
-            $_SESSION['onboardingError'] = "Aadhaar Card document upload is mandatory for onboarding completion.";
-            header("Location: ../view/Onboarding.php");
-            exit();
-        }
+    if (!$hasIdUpload && !$hasAadhaarUpload && !$hasExistingId && !$hasExistingAadhaar) {
+        $_SESSION['onboardingError'] = "Identity Proof document (Passport / PAN / Driving License / Voter ID / Aadhaar) is mandatory.";
+        header("Location: ../view/Onboarding.php");
+        exit();
     }
 
-    // Update Employee Onboarding Status to COMPLETED
-    $onboardingModel->updateOnboardingStatus($empCode, 'COMPLETED');
-    $_SESSION['onboarding_status'] = 'COMPLETED';
+    if ($hasIdUpload) {
+        processOnboardingFileUpload('identity_doc', 'IDENTITY_PROOF', $empCode, $onboardingModel, false);
+    }
+    if ($hasAadhaarUpload) {
+        processOnboardingFileUpload('aadhaar_file', 'AADHAAR', $empCode, $onboardingModel, false);
+    }
+    processOnboardingFileUpload('address_doc', 'ADDRESS_PROOF', $empCode, $onboardingModel, false);
+    processOnboardingFileUpload('profile_photo', 'PROFILE_PHOTO', $empCode, $onboardingModel, false);
 
-    logAuditEvent('EMPLOYEE_ONBOARDING_COMPLETED', "Employee $empCode successfully completed HR profile onboarding.");
+    // Update Employee Onboarding Status to PENDING_VERIFICATION
+    $onboardingModel->submitForVerification($empCode);
+    $_SESSION['onboarding_status'] = 'PENDING_VERIFICATION';
+    $_SESSION['pendingIdentityDocs'] = false;
 
-    // Send Email Notification to HR / Configured Email
+    logAuditEvent('EMPLOYEE_ONBOARDING_SUBMITTED', "Employee $empCode submitted profile & documents for HR verification.");
+
+    // Notify HR / Admin
+    $empName = $_SESSION['user_full_name'] ?? $empCode;
+    $notificationModel->createNotification('ADMIN', 'ONBOARDING_VERIFICATION_SUBMITTED', 0, 'Verification Pending', "Employee $empName ($empCode) has submitted profile & documents for verification.");
+
     try {
         $mailer = new Mailer();
         $hrEmail = defined('FROM_EMAIL') ? FROM_EMAIL : 'kuberaminfotech@gmail.com';
-        $empName = isset($_SESSION['user_full_name']) ? $_SESSION['user_full_name'] : $empCode;
         $mailer->sendOnboardingNotificationEmail($hrEmail, $empName, $empCode);
-    } catch (Exception $e) {
-        // Email failure must not revert onboarding completion
-    }
+    } catch (Exception $e) {}
 
-    $_SESSION['appSuccess'] = "Thank you! Your employee onboarding profile has been completed and submitted for HR review.";
-    header("Location: ../view/LeaveApplication.php");
+    $_SESSION['appSuccess'] = "Your profile and documents have been submitted for HR verification.";
+    header("Location: ../view/OnboardingStatus.php");
     exit();
 }
 
-// 2. Admin Verify or Reject Document (btnVerifyDocument / btnRejectDocument)
+// 2. Admin Approve Onboarding (btnApproveOnboarding)
+if (isset($_POST['btnApproveOnboarding'])) {
+    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
+    if ($roleId != 1 && $roleId != 2 && !hasPermission('employee.edit')) {
+        http_response_code(403);
+        die("Security Error: Access Denied. Only HR/Admin can approve onboarding verification.");
+    }
+
+    $targetEmpCode = trim($_POST['target_employee_code'] ?? '');
+    $verifierCode = $_SESSION['officeUserCode'];
+
+    if (!empty($targetEmpCode)) {
+        $onboardingModel->approveOnboarding($targetEmpCode, $verifierCode);
+        logAuditEvent('ONBOARDING_APPROVED', "Approved onboarding verification for employee $targetEmpCode.");
+
+        // Notify Employee
+        $notificationModel->createNotification($targetEmpCode, 'ONBOARDING_APPROVED', 0, 'Profile Verification Approved', "Your profile and documents have been verified and approved by HR. You now have full portal access.");
+
+        $_SESSION['verificationSuccess'] = "Employee $targetEmpCode profile & documents approved successfully.";
+    }
+
+    header("Location: ../view/VerificationQueue.php");
+    exit();
+}
+
+// 3. Admin Reject Onboarding (btnRejectOnboarding)
+if (isset($_POST['btnRejectOnboarding'])) {
+    $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
+    if ($roleId != 1 && $roleId != 2 && !hasPermission('employee.edit')) {
+        http_response_code(403);
+        die("Security Error: Access Denied. Only HR/Admin can reject onboarding verification.");
+    }
+
+    $targetEmpCode = trim($_POST['target_employee_code'] ?? '');
+    $rejectionReason = trim($_POST['rejection_reason'] ?? '');
+    $verifierCode = $_SESSION['officeUserCode'];
+
+    if (empty($rejectionReason)) {
+        $_SESSION['verificationError'] = "Please provide a meaningful rejection reason.";
+        header("Location: ../view/VerificationQueue.php?code=" . urlencode($targetEmpCode));
+        exit();
+    }
+
+    if (!empty($targetEmpCode)) {
+        $onboardingModel->rejectOnboarding($targetEmpCode, $verifierCode, $rejectionReason);
+        logAuditEvent('ONBOARDING_REJECTED', "Rejected onboarding verification for employee $targetEmpCode. Reason: $rejectionReason");
+
+        // Notify Employee
+        $notificationModel->createNotification($targetEmpCode, 'ONBOARDING_REJECTED', 0, 'Profile Verification Rejected', "Your profile/document verification was rejected by HR. Reason: $rejectionReason. Please update details and resubmit.");
+
+        $_SESSION['verificationSuccess'] = "Employee $targetEmpCode verification rejected with reason recorded.";
+    }
+
+    header("Location: ../view/VerificationQueue.php");
+    exit();
+}
+
+// 4. Admin Verify or Reject Single Document (btnVerifyDocument / btnRejectDocument)
 if (isset($_POST['btnVerifyDocument']) || isset($_POST['btnRejectDocument'])) {
     checkPermission('document.verify');
 

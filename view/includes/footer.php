@@ -13,20 +13,22 @@ if (!isset($assetPath)) {
                 <span class="badge bg-primary text-white rounded-pill px-2.5 py-1">Enterprise Edition v2.0</span>
             </div> -->
     </div>
-</footer>
 
+<?php if (!empty($_SESSION['isLogin']) && intval($_SESSION['isLogin']) === 1): ?>
 <!-- Global Search Modal -->
 <div class="modal fade" id="globalSearchModal" tabindex="-1" aria-labelledby="globalSearchModalLabel"
     aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
             <div class="modal-header border-0 pb-0 pt-3 px-3">
+                <h2 class="visually-hidden" id="globalSearchModalLabel">Quick navigation</h2>
                 <div class="input-group input-group-lg border rounded-3 overflow-hidden">
                     <span class="input-group-text bg-body-tertiary border-0 text-muted">
                         <i class="bi bi-search fs-5"></i>
                     </span>
+                    <label class="visually-hidden" for="globalSearchInput">Search available pages</label>
                     <input type="text" id="globalSearchInput" class="form-control border-0 shadow-none fs-6"
-                        placeholder="Search employees, office codes, departments, designations...">
+                        placeholder="Search available pages...">
                 </div>
             </div>
             <div class="modal-body p-3" style="max-height: 360px; overflow-y: auto;">
@@ -43,6 +45,7 @@ if (!isset($assetPath)) {
                         </div>
                         <span class="badge bg-light text-muted border">Portal</span>
                     </a>
+                    <?php if (function_exists('hasPermission') && hasPermission('employee.view')): ?>
                     <a href="ListEmployee.php"
                         class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-2.5">
                         <div class="d-flex align-items-center gap-2">
@@ -54,6 +57,8 @@ if (!isset($assetPath)) {
                         </div>
                         <span class="badge bg-light text-muted border">Staff</span>
                     </a>
+                    <?php endif; ?>
+                    <?php if (function_exists('hasPermission') && (hasPermission('leave.recommend') || hasPermission('leave.approve'))): ?>
                     <a href="Applications.php"
                         class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-2.5">
                         <div class="d-flex align-items-center gap-2">
@@ -65,16 +70,17 @@ if (!isset($assetPath)) {
                         </div>
                         <span class="badge bg-light text-muted border">Approvals</span>
                     </a>
-                    <a href="ListOfUserBlood.php"
+                    <?php endif; ?>
+                    <a href="UserProfile.php"
                         class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-2.5">
                         <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-heart-pulse text-danger fs-5"></i>
+                            <i class="bi bi-person-circle text-primary fs-5"></i>
                             <div>
-                                <div class="fw-semibold">Blood Directory</div>
-                                <small class="text-muted">Emergency phone numbers & blood types</small>
+                                <div class="fw-semibold">My Profile</div>
+                                <small class="text-muted">Review your contact and account details</small>
                             </div>
                         </div>
-                        <span class="badge bg-light text-muted border">Emergency</span>
+                        <span class="badge bg-light text-muted border">Profile</span>
                     </a>
                 </div>
             </div>
@@ -86,6 +92,7 @@ if (!isset($assetPath)) {
         </div>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- Global Reusable Confirmation Modal (Replaces browser localhost confirm popups) -->
 <div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-labelledby="globalConfirmModalLabel" aria-hidden="true">
@@ -160,6 +167,112 @@ if (!isset($assetPath)) {
         });
     </script>
     <?php unset($_SESSION['session_timeout']); ?>
+<?php endif; ?>
+<?php
+$currentScript = basename($_SERVER['PHP_SELF']);
+$roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
+$isRegularEmployee = ($roleId != 1 && $roleId != 2);
+$onboardingStatus = isset($_SESSION['onboarding_status']) ? $_SESSION['onboarding_status'] : 'COMPLETED';
+$needsOnboarding = $isRegularEmployee && (
+    $onboardingStatus === 'INCOMPLETE' ||
+    $onboardingStatus === 'REJECTED' ||
+    !empty($_SESSION['pendingIdentityDocs']) ||
+    ($currentScript === 'Onboarding.php' && $onboardingStatus !== 'APPROVED' && $onboardingStatus !== 'COMPLETED' && $onboardingStatus !== 'PENDING_VERIFICATION')
+);
+$toastBlockedMsg = isset($_SESSION['onboarding_nav_blocked']) ? $_SESSION['onboarding_nav_blocked'] : '';
+if (isset($_SESSION['onboarding_nav_blocked'])) {
+    unset($_SESSION['onboarding_nav_blocked']);
+}
+?>
+<?php if ($needsOnboarding): ?>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Display server blocked navigation toast if redirected
+            <?php if (!empty($toastBlockedMsg)): ?>
+                if (window.showToast) {
+                    showToast(<?php echo json_encode($toastBlockedMsg); ?>, 'danger', 'Action Required');
+                }
+            <?php elseif ($currentScript === 'Onboarding.php' && !isset($_SESSION['onboarding_welcome_notified'])): ?>
+                <?php $_SESSION['onboarding_welcome_notified'] = true; ?>
+                if (window.showToast) {
+                    showToast('Please first complete your profile details and required documents before accessing other sections.', 'warning', 'Welcome to Onboarding');
+                }
+            <?php endif; ?>
+
+            function highlightIncompleteFields() {
+                var form = document.getElementById('onboardingForm');
+                if (!form) return;
+                var firstEmpty = form.querySelector('input:invalid, textarea:invalid, input[required]:placeholder-shown, textarea[required]:placeholder-shown');
+                if (firstEmpty) {
+                    firstEmpty.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstEmpty.classList.add('is-invalid');
+                    firstEmpty.focus();
+                    setTimeout(function () {
+                        firstEmpty.classList.remove('is-invalid');
+                    }, 3500);
+                } else {
+                    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+
+            // Intercept navigation attempts before onboarding details are completed
+            document.addEventListener('click', function (e) {
+                var target = e.target;
+
+                // 1. Allow interactions inside the onboarding form
+                if (target.closest('#onboardingForm')) {
+                    return;
+                }
+
+            // 2. Allow Sign Out
+            if (target.closest('.logout-form')) {
+                return;
+            }
+
+                // 3. Allow Theme Toggle
+                if (target.closest('#theme-toggle-btn') || target.closest('[onclick*="toggleAppTheme"]')) {
+                    return;
+                }
+
+                // 4. Allow Mobile Sidebar Toggle
+                if (target.closest('#sidebar-toggle-btn') || target.closest('#mobile-sidebar-toggle')) {
+                    return;
+                }
+
+                // 5. Allow Alert / Toast Dismissals
+                if (target.closest('[data-bs-dismiss]') || target.closest('.btn-close')) {
+                    return;
+                }
+
+                // 6. Allow Password Visibility Toggles
+                if (target.closest('.password-toggle-btn')) {
+                    return;
+                }
+
+                // Check if user clicked any link, button, tab, or navigation element
+                var clickable = target.closest('a, button, [role="tab"], .nav-link, .dropdown-item, .list-group-item');
+                if (clickable) {
+                    var href = clickable.getAttribute('href');
+                    // If clicking the current onboarding link
+                    if (href === 'Onboarding.php' || href === 'view/Onboarding.php') {
+                        return;
+                    }
+
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.stopImmediatePropagation();
+
+                    if (window.showToast) {
+                        showToast('Please first complete your details or required documents before proceeding.', 'danger', 'Action Required');
+                    } else {
+                        alert('Please first complete your details or info before proceeding.');
+                    }
+
+                    highlightIncompleteFields();
+                }
+            }, true);
+        });
+    </script>
 <?php endif; ?>
 </body>
 

@@ -14,7 +14,8 @@ class RbacModel extends DbOperation
      */
     public function getUserRoleInfo($employeeCode)
     {
-        $sql = "SELECT e.`eEmployeeCodeNumber`, e.`eEmpType`, e.`role_id`, e.`onboarding_status`, r.`role_key`, r.`role_name` 
+        $sql = "SELECT e.`eId`, e.`eEmployeeCodeNumber`, e.`eEmpType`, e.`role_id`, e.`onboarding_status`,
+                       e.`eEmployeeVerification`, r.`role_key`, r.`role_name`
                 FROM `employeeinfo` e 
                 LEFT JOIN `roles` r ON e.`role_id` = r.`role_id` 
                 WHERE e.`eEmployeeCodeNumber` = ? LIMIT 1";
@@ -47,14 +48,12 @@ class RbacModel extends DbOperation
             return false;
         }
 
-        $roleId = intval($userInfo['role_id'] ?? 3);
-        $empType = intval($userInfo['eEmpType'] ?? 3);
-
-        // Super Admin has full permissions automatically
-        if ($roleId === 1 || $empType === 1) {
-            self::$userPermissionCache[$cacheKey] = true;
-            return true;
+        if (intval($userInfo['eEmployeeVerification'] ?? 0) !== 1) {
+            self::$userPermissionCache[$cacheKey] = false;
+            return false;
         }
+
+        $roleId = intval($userInfo['role_id'] ?? 3);
 
         // 2. Check user-specific override in user_permissions table
         $sqlUser = "SELECT up.`is_granted` 
@@ -78,6 +77,102 @@ class RbacModel extends DbOperation
 
         self::$userPermissionCache[$cacheKey] = $hasRolePerm;
         return $hasRolePerm;
+    }
+
+    public function isSupervisor($employeeCode)
+    {
+        $userInfo = $this->getUserRoleInfo($employeeCode);
+        return $userInfo
+            && intval($userInfo['eEmployeeVerification'] ?? 0) === 1
+            && ($userInfo['role_key'] ?? '') === 'SUPERVISOR';
+    }
+
+    public function canSupervisorAccessEmployee($actorEmployeeCode, $targetEmployeeCode, $requiredPermission = 'leave.recommend')
+    {
+        $actorEmployeeCode = (string) $actorEmployeeCode;
+        $targetEmployeeCode = (string) $targetEmployeeCode;
+
+        if ($actorEmployeeCode === '' || $targetEmployeeCode === '' || hash_equals($actorEmployeeCode, $targetEmployeeCode)) {
+            return false;
+        }
+
+        if (!$this->hasPermission($actorEmployeeCode, $requiredPermission)) {
+            return false;
+        }
+
+        $sql = "SELECT target.`eId`
+                FROM `employeeinfo` actor
+                INNER JOIN `roles` actor_role ON actor.`role_id` = actor_role.`role_id`
+                INNER JOIN `employeeinfo` target ON target.`reporting_manager_employee_code` = actor.`eEmployeeCodeNumber`
+                WHERE actor.`eEmployeeCodeNumber` = ?
+                  AND target.`eEmployeeCodeNumber` = ?
+                  AND actor_role.`role_key` = 'SUPERVISOR'
+                  AND actor.`eEmployeeVerification` = 1
+                  AND target.`eEmployeeVerification` = 1
+                LIMIT 1";
+        $result = $this->executePrepared($sql, "ss", [$actorEmployeeCode, $targetEmployeeCode]);
+        return $result && mysqli_num_rows($result) === 1;
+    }
+
+    public function canAccessEmployeeInScope($actorEmployeeCode, $targetEmployeeCode, $requiredPermission, $allowSelf = true)
+    {
+        $actorEmployeeCode = (string) $actorEmployeeCode;
+        $targetEmployeeCode = (string) $targetEmployeeCode;
+
+        if ($actorEmployeeCode === '' || $targetEmployeeCode === '') {
+            return false;
+        }
+
+        $actorInfo = $this->getUserRoleInfo($actorEmployeeCode);
+        if (!$actorInfo || intval($actorInfo['eEmployeeVerification'] ?? 0) !== 1) {
+            return false;
+        }
+
+        if (hash_equals($actorEmployeeCode, $targetEmployeeCode)) {
+            return (bool) $allowSelf;
+        }
+
+        if (!$this->hasPermission($actorEmployeeCode, $requiredPermission)) {
+            return false;
+        }
+
+        if (($actorInfo['role_key'] ?? '') === 'SUPERVISOR') {
+            return $this->canSupervisorAccessEmployee($actorEmployeeCode, $targetEmployeeCode, $requiredPermission);
+        }
+
+        return true;
+    }
+
+    /**
+     * Returns null for an unrestricted permission scope, or an explicit list for supervisors/denied actors.
+     */
+    public function getScopedEmployeeCodes($actorEmployeeCode, $requiredPermission)
+    {
+        $actorEmployeeCode = (string) $actorEmployeeCode;
+        if (!$this->hasPermission($actorEmployeeCode, $requiredPermission)) {
+            return [];
+        }
+
+        if (!$this->isSupervisor($actorEmployeeCode)) {
+            return null;
+        }
+
+        $sql = "SELECT target.`eEmployeeCodeNumber`
+                FROM `employeeinfo` actor
+                INNER JOIN `employeeinfo` target ON target.`reporting_manager_employee_code` = actor.`eEmployeeCodeNumber`
+                WHERE actor.`eEmployeeCodeNumber` = ?
+                  AND actor.`eEmployeeVerification` = 1
+                  AND target.`eEmployeeVerification` = 1
+                  AND target.`eEmployeeCodeNumber` <> actor.`eEmployeeCodeNumber`
+                ORDER BY target.`eEmployeeCodeNumber`";
+        $result = $this->executePrepared($sql, "s", [$actorEmployeeCode]);
+        $employeeCodes = [];
+        if ($result) {
+            while ($row = mysqli_fetch_assoc($result)) {
+                $employeeCodes[] = $row['eEmployeeCodeNumber'];
+            }
+        }
+        return $employeeCodes;
     }
 
     /**

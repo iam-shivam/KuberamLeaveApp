@@ -3,25 +3,7 @@ if (session_status() === PHP_SESSION_NONE) {
 	session_start();
 }
 
-// Load Database Configuration from robust candidate paths
-$possibleConfigPaths = [
-	__DIR__ . '/../config/database.php',
-	__DIR__ . '/config/database.php',
-	(isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] . '/config/database.php' : '')
-];
-
-foreach ($possibleConfigPaths as $configPath) {
-	if (!empty($configPath) && file_exists($configPath)) {
-		require_once($configPath);
-		break;
-	}
-}
-
-// Production Hostinger Fallbacks (guarantees connection even if config file is absent)
-if (!defined('DB_HOST')) define('DB_HOST', '127.0.0.1');
-if (!defined('DB_USER')) define('DB_USER', 'u641883492_vinaypatel');
-if (!defined('DB_PASS')) define('DB_PASS', 'Vinay_5569@4141');
-if (!defined('DB_NAME')) define('DB_NAME', 'u641883492_leaveapp');
+require_once(__DIR__ . '/../config/database.php');
 
 class Connection
 {
@@ -29,22 +11,26 @@ class Connection
 
 	function dbConnection()
 	{
-		$serverName = DB_HOST;
-		$userName = DB_USER;
-		$password = DB_PASS;
-		$dbName = DB_NAME;
-
 		try {
-			$con = mysqli_connect($serverName, $userName, $password, $dbName);
+			$con = mysqli_init();
+			if (!$con) {
+				throw new RuntimeException('Unable to initialize the database client.');
+			}
+
+			mysqli_options($con, MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+			$connected = @mysqli_real_connect($con, DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
+			if (!$connected) {
+				throw new RuntimeException('Database connection failed with code ' . mysqli_connect_errno() . '.');
+			}
+
+			if (!mysqli_set_charset($con, 'utf8mb4')) {
+				throw new RuntimeException('Unable to configure the database connection character set.');
+			}
 		} catch (Throwable $e) {
-			die('Could not connect to database (' . $serverName . '): ' . $e->getMessage());
+			error_log('Database connection unavailable: ' . $e->getMessage());
+			throw new RuntimeException('Database connection is unavailable.', 0, $e);
 		}
 
-		if (!$con) {
-			die('Could not connect: ' . mysqli_connect_error());
-		}
-
-		mysqli_set_charset($con, "utf8");
 		$this->con = $con;
 		return $con;
 	}

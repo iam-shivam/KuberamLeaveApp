@@ -1,22 +1,26 @@
 <div align="center">
 
-# 📋 Online Leave Management Application
+# 📋 Kuberam Infotech - Employee Leave Management System
 
-**A comprehensive, role-based Employee Leave Management System built with PHP and MySQL.**
+**An Enterprise, Role-Based Employee Onboarding, Attendance & Leave Management Solution built with PHP & MySQL.**
 
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B%20%7C%207.x-777BB4?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/)
 [![MySQL](https://img.shields.io/badge/MySQL-5.7%2B%20%7C%208.x-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![MariaDB](https://img.shields.io/badge/MariaDB-10.4%2B-003545?style=for-the-badge&logo=mariadb&logoColor=white)](https://mariadb.org/)
 [![Bootstrap](https://img.shields.io/badge/Bootstrap-3.3.7-563D7C?style=for-the-badge&logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Active%20%26%20Running-brightgreen?style=for-the-badge)](#-running-the-application)
+[![Status](https://img.shields.io/badge/Status-Active%20%26%20Production%20Ready-brightgreen?style=for-the-badge)](#-running-the-application)
 
 ---
 
+[Overview](#-overview) •
 [Key Features](#-key-features) •
 [System Architecture](#-system-architecture) •
 [Default Credentials](#-default-credentials) •
-[Quick Start](#-quick-start) •
-[Database Setup](#-database-setup) •
+[Database & Migration Setup](#-database--migration-setup) •
+[Configuration](#-configuration) •
+[Running the Application](#-running-the-application) •
+[Verification & Testing](#-verification--testing) •
 [Project Structure](#-project-structure)
 
 </div>
@@ -25,29 +29,38 @@
 
 ## 🌟 Overview
 
-The **Online Leave Management Application** streamlines and automates the entire employee leave request lifecycle. Designed for modern offices and institutions, it eliminates tedious paperwork by providing real-time leave tracking, a multi-tier approval workflow (Employee → Recommending Officer → Admin Approver), emergency delegate assignment, and printable leave records.
+The **Kuberam Infotech Employee Leave Management System** (Online Leave Management Application) is a comprehensive web application engineered to streamline employee onboarding, leave allocation tracking, multi-tiered approval workflows, holiday calculations, document attachments, leave cancellation requests, and automated monthly accruals.
+
+Designed for enterprise governance and seamless HR administration, the system removes manual paperwork through real-time balance calculations, audit ledgers, email notifications, and printable application records.
 
 ---
 
 ## ⚡ Key Features
 
-### 👥 Role-Based Access Control (RBAC)
-- **Administrator / HR Manager**: Complete system oversight, employee onboarding, department & designation setup, final leave approvals, and employee profile management.
-- **Recommending Officer / Supervisor**: Review incoming leave requests from department staff, evaluate remaining balances, and add formal recommendations.
-- **Employee**: Submit leave applications with custom date ranges, track live application status, view dynamic leave balances, and select emergency stand-by colleagues.
+### 👥 Multi-Tier Role-Based Access Control (RBAC)
+- **Super Administrator (Role 1)**: Complete administrative control, system settings, global leave policy configurations, role permission assignments, and comprehensive user management.
+- **Admin / HR Manager (Role 2)**: Employee onboarding verification, department & designation management, leave credit allocations, final leave approvals, and employee records.
+- **Recommending Officer / Supervisor (Role 3)**: Review department staff leave applications, evaluate remaining leave balances, add formal recommendations, and monitor team availability.
+- **General Employee (Role 4)**: Employee onboarding completion, leave request submission with delegate assignment, document upload, status tracking, leave cancellation requests, and profile maintenance.
 
-### 🌴 Intelligent Leave Balance Management
-- Tracks multiple leave types out-of-the-box:
-  - 🟢 **Casual Leave** (18 Days)
-  - 🟡 **Sick Leave** (10 Days)
-  - 🔵 **Earned Leave** (15 Days)
-  - 🟣 **Maternity Leave** (180 Days)
-- Automatic remaining day calculations and validation against requested duration.
+### 🌴 Dynamic Leave Allocation & Automated Accrual Engine
+- **Flexible Leave Types**: Supports Casual Leave, Sick Leave, Earned Leave, Maternity Leave, Paternity Leave, and custom leave types with configurable rules (Paid/Unpaid, Gender-specific, Max days, Attachment required, Carry-forward rules).
+- **Automated Monthly Accruals**: Automated monthly leave credit processing (`processMonthlySickLeaveAllocations()`) with maximum balance capping.
+- **Leave Ledger & Audit Trail**: Full transaction history recorded in `leave_credits_ledger` detailing credits, debits, monthly accruals, carry-forwards, reserved days, and available balances.
 
-### 📄 Digital Records & Printing
-- **Printable Leave Applications**: Standardized print layout (`printApplication.php`) ready for physical archiving or official signatures.
-- **Employee Blood Group Directory**: Searchable directory of staff members categorized by blood type for workplace emergency preparedness.
-- **Audit History Log**: Preserves historical leave submissions in `employeeleaveapplicationdetails_history` for compliance.
+### 📅 Holiday & Weekend-Aware Business Day Calculation
+- **Intelligent Net Days**: Computes actual working leave days by excluding weekends (including Saturday holiday rules) and public holidays defined in the system calendar (`HolidayModel.php`).
+- **Overlapping Prevention**: Validates dates against existing pending/approved requests to prevent multi-booking conflicts.
+
+### 📑 Employee Onboarding Wizard & Document Management
+- **Onboarding Workflow**: Guided step-by-step onboarding process (`INCOMPLETE` → `COMPLETED`) for new hires to submit personal details, bank information, and emergency contacts.
+- **Document Attachments**: Attach supporting documents (e.g., medical certificates) for leave requests and view/manage uploaded documents in employee profiles.
+- **Leave Cancellation Workflow**: Formal submission and approval workflow for cancelling previously requested or approved leaves.
+
+### 📧 Notifications & System Verification
+- **Email Alerts**: Automatic email notifications sent via SMTP (SwiftMailer) for application submissions, recommendations, approvals, and status updates.
+- **In-App Notifications**: Real-time unread alert counters and activity logs for users.
+- **Automated Verification Suite**: Built-in CLI test suite (`tests/verify_leave_system.php`) for regression testing system settings, net day math, overlap detection, accruals, and notifications.
 
 ---
 
@@ -55,29 +68,33 @@ The **Online Leave Management Application** streamlines and automates the entire
 
 ```mermaid
 graph TD
-    A[User Client Browser] -->|HTTP POST/GET| B[Index / View Controllers]
-    B -->|Authenticate & Route| C[PHP MVC Controllers]
-    C -->|Queries & Operations| D[PHP Models]
-    D -->|MySQLi Database Driver| E[(MySQL / MariaDB Database)]
-    C -->|Renders UI| F[Bootstrap Views & Forms]
+    A[User Client Browser] -->|HTTP POST/GET| B[Index / Front Router]
+    B -->|Authentication & Session Check| C[PHP MVC Controllers]
+    C -->|RBAC & Business Logic| D[PHP Models]
+    D -->|MySQLi Driver| E[(MySQL / MariaDB Database)]
+    C -->|SMTP Protocol| F[SwiftMailer Email Gateway]
+    C -->|Renders UI| F2[Bootstrap 3 Views & Templates]
 ```
 
-### Approval Workflow
+### Multi-Tier Approval & Leave Workflow
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Emp as Employee
     actor Rec as Recommending Officer
-    actor Adm as System Admin
+    actor Adm as HR Admin
     participant DB as MySQL Database
+    participant Mail as Email Service
 
-    Emp->>DB: Submit Leave Application (Specify Dates & Emergency Contact)
-    DB-->>Rec: Application Notification / Pending List
-    Rec->>DB: Review & Add Recommendation (Recommended / Rejected)
-    DB-->>Adm: Pending Final Approval List
-    Adm->>DB: Approve Application
-    DB-->>Emp: Balance Updated & Final Status Active
+    Emp->>DB: Submit Leave Request (Dates, Standby Delegate, Attachments)
+    DB-->>Mail: Dispatch Alert to Recommending Officer
+    Rec->>DB: Review Request & Add Recommendation (Recommended / Rejected)
+    DB-->>Mail: Dispatch Alert to HR Admin
+    Adm->>DB: Final Approval / Rejection
+    DB->>DB: Update Leave Balance Ledger & Credit Logs
+    DB-->>Mail: Send Final Status Email to Employee
+    DB-->>Emp: Balance Updated & Notification Dispatched
 ```
 
 ---
@@ -85,70 +102,106 @@ sequenceDiagram
 ## 🔑 Default Login Credentials
 
 > [!IMPORTANT]
-> The database contains pre-configured demonstration accounts for testing each user role.
+> The application includes pre-seeded demonstration accounts for all system roles initialized via [database/safe_seeder.php](file:///c:/xampp/htdocs/onlineLeaveManagementApplication/database/safe_seeder.php).
 
-| Role | Office Code / Username | Password | Access Level |
-| :--- | :--- | :--- | :--- |
-| **Administrator** | `BOE0001` | `123` | Full Administrative Privileges |
-| **Recommending Officer** | `PRE0001` | `123` | Application Recommendation & Review |
-| **General Employee** | `BOE0002` | `123` | Leave Application & Status View |
-| **Fresh Copy Admin** | `Administrator` | `admin` | Initial System Administrator |
+| Role | Employee Code / Username | Password | Email Address | Access Level |
+| :--- | :--- | :--- | :--- | :--- |
+| **Super Admin** | `BOE0001` | `7359414155V&vinay` | `vinaypatel.vp4141@gmail.com` | Global System Access & Configuration |
+| **Admin / HR Manager** | `BOE0002` | `8155943833J&jay` | `jmehta721@gmail.com` | Onboarding, Credits & Final Approvals |
+| **Test Employee** | `BOE0003` | `Shivam@123` | `shivam.makwana@kuberaminfotech.com` | Onboarding, Leave Applications & Status |
+| **Fresh Copy Legacy Admin** | `Administrator` | `admin` | - | Initial Administrative Setup |
+
+---
+
+## 🗄️ Database & Migration Setup
+
+### 1. Database Creation & Base Schema
+Start your MySQL server (via XAMPP or MySQL CLI) and execute:
+
+```powershell
+# Create database
+C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS leaveapp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# Import baseline SQL schema & data
+cmd /c "C:\xampp\mysql\bin\mysql.exe -u root leaveapp < database\leaveapp.sql"
+```
+
+### 2. DDL Migrations & Enterprise Seeder
+Run the safe seeder script to apply schema migrations (`migration_*.sql`) and populate production default roles:
+
+```powershell
+# Execute CLI Seeder
+C:\xampp\php\php.exe database\safe_seeder.php
+```
+
+Alternatively, you can manually run the DDL migration scripts located in `database/`:
+- `migration_employee_rbac_onboarding.sql` — RBAC & Onboarding tables
+- `migration_centralized_leave_management.sql` — Centralized leave allocations & ledger
+- `migration_leave_cancellation_documents.sql` — Leave cancellation & document uploads
+
+---
+
+## ⚙️ Configuration
+
+### Database Credentials Configuration
+Database connection parameters can be configured in [config/database.php](file:///c:/xampp/htdocs/onlineLeaveManagementApplication/config/database.php) or [.env.example](file:///c:/xampp/htdocs/onlineLeaveManagementApplication/.env.example):
+
+```php
+// config/database.php
+define('DB_HOST', '127.0.0.1');
+define('DB_USER', 'root');
+define('DB_PASS', '');
+define('DB_NAME', 'leaveapp');
+```
+
+Production environments dynamically fall back to Hostinger/Environment configurations inside [model/ConnectionModel.php](file:///c:/xampp/htdocs/onlineLeaveManagementApplication/model/ConnectionModel.php).
+
+### SMTP Email Configuration
+SMTP notification settings are managed in `config/smtp_config.php` or using environment variables as demonstrated in `.env.example`:
+
+```ini
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_ENCRYPTION=ssl
+SMTP_USERNAME=kuberaminfotech@gmail.com
+SMTP_PASSWORD="your_app_password"
+```
 
 ---
 
 ## 🚀 Running the Application
 
-### Option 1: Built-in PHP Web Server (Quickest)
+### Option 1: Built-in PHP Development Server (Recommended for local dev)
 
-You can launch the application instantly using PHP's built-in development server.
-
-1. **Start the local server**:
-   ```powershell
-   C:\xampp\php\php.exe -S 127.0.0.1:8000 -t c:\xampp\htdocs\onlineLeaveManagementApplication
-   ```
-2. **Access in Browser**:
-   Open your browser and navigate to:
-   ```
-   http://127.0.0.1:8000
-   ```
-
----
-
-### Option 2: Running via XAMPP Apache Server
-
-1. Ensure the project directory is located in `C:\xampp\htdocs\onlineLeaveManagementApplication`.
-2. Open **XAMPP Control Panel** and start **Apache** and **MySQL**.
-3. Open your browser and navigate to:
-   ```
-   http://localhost/onlineLeaveManagementApplication/
-   ```
-
----
-
-## 🗄️ Database Setup & Configuration
-
-### Automated / Command-Line Setup
-
-1. **Start MySQL Service** (via XAMPP Control Panel or command line).
-2. **Create Database & Import Schema**:
-   ```powershell
-   # Create database
-   C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS leaveapp;"
-
-   # Import schema and sample data
-   cmd /c "C:\xampp\mysql\bin\mysql.exe -u root leaveapp < database\leaveapp.sql"
-   ```
-
-### Connection Configuration
-
-Database connection settings are configured in [model/ConnectionModel.php](file:///c:/xampp/htdocs/onlineLeaveManagementApplication/model/ConnectionModel.php):
-
-```php
-$serverName = "localhost";
-$userName   = "root";
-$password   = ""; // Automatic fallback to "root" if configured
-$dbname     = "leaveapp";
+```powershell
+C:\xampp\php\php.exe -S 127.0.0.1:8000 -t c:\xampp\htdocs\onlineLeaveManagementApplication
 ```
+
+Access in your web browser at: **`http://127.0.0.1:8000`**
+
+### Option 2: Apache via XAMPP
+
+1. Place the project directory at `C:\xampp\htdocs\onlineLeaveManagementApplication`.
+2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
+3. Access in your web browser at: **`http://localhost/onlineLeaveManagementApplication/`**
+
+---
+
+## 🧪 Verification & Testing
+
+The repository contains an automated verification suite to validate system operations, database integrity, net day logic, and leave allocation models:
+
+```powershell
+C:\xampp\php\php.exe tests\verify_leave_system.php
+```
+
+**Verified Test Scenarios:**
+- ✅ System Settings Retrieval & Default Cap Rules
+- ✅ Net Leave Days Math (excluding holidays & weekend rules)
+- ✅ Leave Credit Balance Summary (Total, Used, Reserved, Available)
+- ✅ Overlapping Date Conflict Checks
+- ✅ Monthly Sick/Earned Leave Allocation Trigger (`processMonthlySickLeaveAllocations()`)
+- ✅ Notification Creation & Unread Count Calculation
 
 ---
 
@@ -156,57 +209,93 @@ $dbname     = "leaveapp";
 
 ```
 onlineLeaveManagementApplication/
-├── 📂 assets/              # Bootstrap 3, FontAwesome, jQuery, Custom Styles
-├── 📂 controller/          # Business logic controllers
+├── 📂 assets/              # Bootstrap 3.3.7, FontAwesome 4, jQuery, CSS & JS assets
+├── 📂 config/              # Central configuration files
+│   ├── EmailNotificationHelper.php  # Email dispatch helper
+│   ├── app_config.php               # General app metadata
+│   ├── database.php                 # Database credentials
+│   └── smtp_config.php              # SMTP mailer credentials
+├── 📂 controller/          # Application MVC Controllers
 │   ├── AddDepartmentController.php
+│   ├── AddDesignationController.php
 │   ├── AddEmployeeController.php
+│   ├── DocumentController.php
+│   ├── GetEmployeeDetailsController.php
+│   ├── HolidayController.php
+│   ├── LeaveAllocationController.php
 │   ├── LeaveApplicationController.php
+│   ├── LeaveCreditController.php
+│   ├── LeaveDocumentController.php
+│   ├── LeaveTypeController.php
 │   ├── LoginController.php
-│   └── UserController.php
-├── 📂 model/               # Database Models & Connections
-│   ├── ConnectionModel.php
-│   ├── DbOperationModel.php
+│   ├── LogoutController.php
+│   ├── OnboardingController.php
+│   ├── RoleController.php
+│   ├── UserController.php
+│   └── vendorSwiftMailerController.php
+├── 📂 database/            # SQL dumps, migrations, and database seeders
+│   ├── migration_centralized_leave_management.sql
+│   ├── migration_employee_rbac_onboarding.sql
+│   ├── migration_leave_cancellation_documents.sql
+│   ├── safe_seeder.php               # CLI enterprise seeder
+│   ├── seed.php                      # Web seeder
+│   ├── leaveapp.sql                  # Primary database schema dump
+│   └── kuberam_leaveapp_complete_hostinger.sql
+├── 📂 model/               # Data Access & Database Models
+│   ├── ConnectionModel.php           # Database connection handler
+│   ├── DbOperationModel.php          # Generic database helper
 │   ├── EmployeeModel.php
-│   └── LeaveApplicationModel.php
-├── 📂 view/                # Application Views & UI Templates
-│   ├── Applications.php
-│   ├── LeaveApplication.php
-│   ├── ListEmployee.php
-│   ├── ListOfUserBlood.php
-│   ├── UserProfile.php
-│   └── printApplication.php
-├── 📂 database/            # SQL dumps & Database Schemas
-│   ├── leaveapp.sql
-│   └── leaveapp_[fresh_copy_administrator_admin].sql
-├── 📂 documentation/       # Project requirements & documentation
-├── index.php               # Login Portal & Application Entry point
-└── README.md               # Project documentation
+│   ├── HolidayModel.php              # Holiday & net day logic
+│   ├── LeaveAllocationModel.php
+│   ├── LeaveApplicationModel.php
+│   ├── LeaveCreditModel.php          # Balance & ledger manager
+│   ├── LeavePolicyModel.php
+│   ├── LeaveTypeModel.php
+│   ├── NotificationModel.php         # In-app notifications
+│   ├── OnboardingModel.php
+│   ├── RbacModel.php                 # Dynamic role permissions
+│   └── SystemSettingModel.php
+├── 📂 tests/               # Automated test scripts
+│   └── verify_leave_system.php       # Verification test suite
+├── 📂 uploads/             # Storage for leave attachments & documents
+├── 📂 vendor/              # Third-party dependencies (SwiftMailer)
+├── 📂 view/                # Front-end UI Views & Templates
+│   ├── Applications.php              # Leave applications dashboard
+│   ├── EmployeeDocuments.php         # Document management view
+│   ├── HolidayCalendar.php           # Holiday calendar management
+│   ├── LeaveApplication.php          # Leave submission form
+│   ├── LeaveAuditHistory.php         # Leave audit log
+│   ├── LeaveLedger.php               # Employee credit ledger view
+│   ├── ListEmployee.php              # Employee management list
+│   ├── ListOfUserBlood.php           # Emergency blood donor directory
+│   ├── ManageCredits.php             # Leave credit allocation tool
+│   ├── ManageLeaveTypes.php          # Leave type administration
+│   ├── ManageRoles.php               # RBAC permission manager
+│   ├── Onboarding.php                # Onboarding wizard form
+│   ├── RecomandedApplications.php    # Recommendation queue
+│   ├── SystemSettings.php            # Global settings view
+│   ├── UserProfile.php               # User profile settings
+│   └── printApplication.php          # Printable application view
+├── .env.example            # Environment configuration template
+├── index.php               # Application entry point & login portal
+├── test_saturday_holidays.php # Saturday holiday rule test helper
+└── README.md               # System documentation
 ```
 
 ---
 
-## ⚙️ Tech Stack & Dependencies
+## 🛠️ Tech Stack
 
-- **Backend**: PHP 8.2+ / PHP 7.x (Procedural & Object-Oriented blend)
-- **Database**: MySQL / MariaDB (MySQLi driver)
-- **Frontend**: HTML5, CSS3, JavaScript, jQuery 1.11.1
+- **Backend**: PHP 8.2+ / PHP 7.4+ (OOP & Procedural Architecture)
+- **Database**: MySQL 5.7+ / MariaDB 10.4+ (MySQLi Connection Driver)
+- **Frontend**: HTML5, CSS3, JavaScript (ES6), jQuery 1.11.1
 - **UI Framework**: Bootstrap 3.3.7, Font Awesome 4
-- **Email Service**: SwiftMailer vendor integration
-
----
-
-## 🤝 Contributing & Support
-
-1. Fork the Repository.
-2. Create a Feature Branch (`git checkout -b feature/AmazingFeature`).
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`).
-4. Push to the Branch (`git push origin feature/AmazingFeature`).
-5. Open a Pull Request.
+- **Mailing Engine**: SwiftMailer (SMTP over SSL/TLS)
 
 ---
 
 <div align="center">
 
-Crafted for efficient office leave management.
+Crafted for efficient office leave management and HR operations.
 
 </div>

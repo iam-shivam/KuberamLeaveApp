@@ -40,29 +40,50 @@ include("includes/header.php");
             <div class="row justify-content-center">
                 <div class="col-12 col-xl-10">
 
-                    <!-- Header Banner -->
+                    <!-- Onboarding Progress Stepper -->
                     <div class="card-modern mb-4">
                         <div class="card-body-modern p-4">
-                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
-                                <div>
-                                    <h4 class="font-heading fw-bold m-0 text-primary">
-                                        <i class="bi bi-card-checklist me-2"></i>Complete Employee Profile Onboarding
-                                    </h4>
-                                    <p class="text-muted small mb-0 mt-1">Please complete your official HR profile by verifying personal details, uploading your Aadhaar Card, and providing bank details.</p>
+                            <div class="row text-center g-3">
+                                <div class="col-3">
+                                    <div class="badge bg-success-subtle text-success rounded-circle p-2 mb-2 fs-5"><i class="bi bi-check-lg"></i></div>
+                                    <div class="font-heading fw-bold text-success small">1. Change Password</div>
+                                    <small class="text-muted d-none d-md-block">Completed</small>
                                 </div>
-                                <div class="text-end">
-                                    <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2 font-heading fw-bold fs-6">
-                                        Completion: <?php echo $completionPercent; ?>%
-                                    </span>
+                                <div class="col-3">
+                                    <div class="badge bg-primary text-white rounded-circle p-2 mb-2 fs-5">2</div>
+                                    <div class="font-heading fw-bold text-primary small">2. Profile Details</div>
+                                    <small class="text-primary fw-semibold d-none d-md-block">In Progress</small>
                                 </div>
-                            </div>
-
-                            <!-- Progress Bar -->
-                            <div class="progress rounded-pill bg-light" style="height: 10px;">
-                                <div class="progress-bar bg-primary rounded-pill progress-bar-striped progress-bar-animated" role="progressbar" style="width: <?php echo $completionPercent; ?>%;" aria-valuenow="<?php echo $completionPercent; ?>" aria-valuemin="0" aria-valuemax="100"></div>
+                                <div class="col-3">
+                                    <div class="badge bg-primary text-white rounded-circle p-2 mb-2 fs-5">3</div>
+                                    <div class="font-heading fw-bold text-primary small">3. Upload Documents</div>
+                                    <small class="text-primary fw-semibold d-none d-md-block">In Progress</small>
+                                </div>
+                                <div class="col-3">
+                                    <div class="badge bg-light text-muted rounded-circle p-2 mb-2 fs-5">4</div>
+                                    <div class="font-heading fw-bold text-muted small">4. HR Verification</div>
+                                    <small class="text-muted d-none d-md-block">Next Step</small>
+                                </div>
                             </div>
                         </div>
                     </div>
+
+                    <!-- Rejection Alert Banner if previously rejected -->
+                    <?php if (!empty($empData['onboarding_rejection_reason']) || (isset($empData['onboarding_status']) && $empData['onboarding_status'] === 'REJECTED')): ?>
+                        <div class="alert alert-danger border-0 rounded-3 p-4 mb-4 shadow-sm">
+                            <div class="d-flex align-items-start gap-3">
+                                <i class="bi bi-exclamation-octagon-fill fs-3 text-danger flex-shrink-0 mt-1"></i>
+                                <div>
+                                    <h5 class="font-heading fw-bold text-danger mb-1">Action Required — Verification Rejected</h5>
+                                    <p class="mb-2 text-dark">Your profile/document verification was reviewed and rejected by HR/Admin.</p>
+                                    <div class="p-3 bg-white rounded-3 border border-danger-subtle fw-semibold text-danger">
+                                        <i class="bi bi-chat-quote me-2"></i>Reason: <?php echo htmlspecialchars($empData['onboarding_rejection_reason'] ?? 'Submitted details or documents were invalid/unclear.'); ?>
+                                    </div>
+                                    <small class="text-muted mt-2 d-block">Please update the required information or documents below and click <strong>Submit for Verification</strong> again.</small>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
 
                     <?php if (isset($_SESSION['onboardingError'])): ?>
                         <div class="alert alert-danger border-0 rounded-3 p-3 mb-4 d-flex align-items-center gap-2">
@@ -74,13 +95,13 @@ include("includes/header.php");
                     <form action="../controller/OnboardingController.php" method="post" enctype="multipart/form-data" id="onboardingForm">
                         <?php renderCsrfField(); ?>
 
-                        <!-- STEP 1: Personal Details Review -->
+                        <!-- STEP 1: Personal & Residence Details -->
                         <div class="card-modern mb-4">
                             <div class="card-header-modern">
                                 <h5 class="m-0 font-heading fw-bold">
                                     <span class="badge bg-primary me-2 rounded-circle">1</span> Personal & Employment Profile
                                 </h5>
-                                <small class="text-muted">Review your official employee profile details recorded by HR</small>
+                                <small class="text-muted">Review and update your official employee profile information</small>
                             </div>
                             <div class="card-body-modern">
                                 <div class="row g-3 mb-3">
@@ -104,46 +125,89 @@ include("includes/header.php");
                                         <input type="email" class="form-control bg-light" value="<?php echo htmlspecialchars($empData['eEmailAddress'] ?? ''); ?>" readonly>
                                     </div>
                                     <div class="col-12 col-md-6">
-                                        <label for="ePhoneNumberPersonal" class="form-label font-heading fw-semibold">Personal Mobile Number</label>
+                                        <label for="ePhoneNumberPersonal" class="form-label font-heading fw-semibold">Personal Mobile Number <span class="text-danger">*</span></label>
                                         <input type="text" name="ePhoneNumberPersonal" id="ePhoneNumberPersonal" class="form-control" value="<?php echo htmlspecialchars($empData['ePhoneNumberPersonal'] ?? ''); ?>" placeholder="10-digit mobile number" required>
                                     </div>
                                 </div>
 
-                                <div class="mb-3">
-                                    <label for="ePresentAddress" class="form-label font-heading fw-semibold">Current Residence Address</label>
-                                    <textarea name="ePresentAddress" id="ePresentAddress" rows="2" class="form-control" placeholder="Enter present residential address" required><?php echo htmlspecialchars($empData['ePresentAddress'] ?? ''); ?></textarea>
+                                <div class="row g-3 mb-3">
+                                    <div class="col-12 col-md-6">
+                                        <label for="ePresentAddress" class="form-label font-heading fw-semibold">Current Residence Address <span class="text-danger">*</span></label>
+                                        <textarea name="ePresentAddress" id="ePresentAddress" rows="2" class="form-control" placeholder="Enter present residential address" required><?php echo htmlspecialchars($empData['ePresentAddress'] ?? ''); ?></textarea>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label for="eParmanentAddress" class="form-label font-heading fw-semibold">Permanent Address <span class="text-danger">*</span></label>
+                                        <textarea name="eParmanentAddress" id="eParmanentAddress" rows="2" class="form-control" placeholder="Enter permanent address" required><?php echo htmlspecialchars($empData['eParmanentAddress'] ?? ''); ?></textarea>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- STEP 2: Aadhaar Card Verification -->
+                        <!-- STEP 2: Required Identity & Address Documents -->
                         <div class="card-modern mb-4">
                             <div class="card-header-modern">
                                 <h5 class="m-0 font-heading fw-bold">
-                                    <span class="badge bg-primary me-2 rounded-circle">2</span> Aadhaar Identity Verification
+                                    <span class="badge bg-primary me-2 rounded-circle">2</span> Required Verification Documents
                                 </h5>
-                                <small class="text-muted">Aadhaar Card is required as official identity proof (PDF, JPG, PNG max 5MB)</small>
+                                <small class="text-muted">Upload clear scanned copies or photos (PDF, JPG, JPEG, PNG max 5MB each)</small>
                             </div>
                             <div class="card-body-modern">
-                                <?php if ($latestAadhaar): ?>
-                                    <div class="alert alert-success border-0 rounded-3 p-3 mb-3 d-flex align-items-center justify-content-between">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <i class="bi bi-file-earmark-check-fill fs-4 text-success"></i>
-                                            <div>
-                                                <div class="fw-bold">Aadhaar Document Submitted</div>
-                                                <small class="text-muted">File: <?php echo htmlspecialchars($latestAadhaar['file_name']); ?> &bull; Status: <strong class="text-success"><?php echo htmlspecialchars($latestAadhaar['status']); ?></strong></small>
-                                            </div>
-                                        </div>
-                                        <a href="../controller/DocumentController.php?id=<?php echo $latestAadhaar['id']; ?>" target="_blank" class="btn btn-outline-success btn-sm font-heading fw-semibold">
-                                            <i class="bi bi-eye-fill me-1"></i> View Submitted Aadhaar
-                                        </a>
-                                    </div>
-                                <?php endif; ?>
+                                <?php
+                                    $idDocRes = $onboardingModel->getEmployeeDocuments($empCode, 'IDENTITY_PROOF');
+                                    $latestIdDoc = ($idDocRes && ($r1 = mysqli_fetch_assoc($idDocRes))) ? $r1 : null;
 
+                                    $addrDocRes = $onboardingModel->getEmployeeDocuments($empCode, 'ADDRESS_PROOF');
+                                    $latestAddrDoc = ($addrDocRes && ($r2 = mysqli_fetch_assoc($addrDocRes))) ? $r2 : null;
+                                ?>
+
+                                <!-- Identity Proof -->
+                                <div class="p-3 border rounded-3 bg-light mb-3">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <label for="identity_doc" class="form-label font-heading fw-semibold mb-0">
+                                            Identity Proof (Passport / PAN / Driving License / Voter ID / Aadhaar) <?php echo ($latestIdDoc || $latestAadhaar) ? '' : '<span class="text-danger">*</span>'; ?>
+                                        </label>
+                                        <?php if ($latestIdDoc): ?>
+                                            <span class="badge bg-success-subtle text-success font-heading"><i class="bi bi-check-circle me-1"></i> Uploaded: <?php echo htmlspecialchars($latestIdDoc['file_name']); ?></span>
+                                        <?php elseif ($latestAadhaar): ?>
+                                            <span class="badge bg-success-subtle text-success font-heading"><i class="bi bi-check-circle me-1"></i> Uploaded (Aadhaar): <?php echo htmlspecialchars($latestAadhaar['file_name']); ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <input type="file" name="identity_doc" id="identity_doc" class="form-control" accept=".pdf,.jpg,.jpeg,.png" <?php echo ($latestIdDoc || $latestAadhaar) ? '' : 'required'; ?>>
+                                    <small class="text-muted d-block mt-1"><i class="bi bi-info-circle me-1"></i> Note: Uploading Aadhaar card in either this field or the Aadhaar field below satisfies identity verification.</small>
+                                </div>
+
+                                <!-- Address Proof -->
+                                <div class="p-3 border rounded-3 bg-light mb-3">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <label for="address_doc" class="form-label font-heading fw-semibold mb-0">
+                                            Address Proof (Electricity Bill / Rental Agreement / Bank Statement)
+                                        </label>
+                                        <?php if ($latestAddrDoc): ?>
+                                            <span class="badge bg-success-subtle text-success font-heading"><i class="bi bi-check-circle me-1"></i> Uploaded: <?php echo htmlspecialchars($latestAddrDoc['file_name']); ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <input type="file" name="address_doc" id="address_doc" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+                                </div>
+
+                                <!-- Profile Photo -->
+                                <div class="p-3 border rounded-3 bg-light mb-3">
+                                    <label for="profile_photo" class="form-label font-heading fw-semibold mb-1">
+                                        Profile Photo (Formal Headshot Image)
+                                    </label>
+                                    <input type="file" name="profile_photo" id="profile_photo" class="form-control" accept=".jpg,.jpeg,.png">
+                                </div>
+
+                                <!-- Aadhaar Card -->
                                 <div class="p-3 border rounded-3 bg-light">
-                                    <label for="aadhaar_file" class="form-label font-heading fw-semibold">Upload Aadhaar Card Document <?php echo $latestAadhaar ? '(Re-upload to replace)' : '<span class="text-danger">*</span>'; ?></label>
-                                    <input type="file" name="aadhaar_file" id="aadhaar_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" <?php echo $latestAadhaar ? '' : 'required'; ?>>
-                                    <small class="text-muted mt-1 d-block"><i class="bi bi-shield-lock-fill text-primary me-1"></i> Your document is stored securely with encrypted access control.</small>
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <label for="aadhaar_file" class="form-label font-heading fw-semibold mb-0">
+                                            Aadhaar Card Document
+                                        </label>
+                                        <?php if ($latestAadhaar): ?>
+                                            <span class="badge bg-success-subtle text-success font-heading"><i class="bi bi-check-circle me-1"></i> Uploaded: <?php echo htmlspecialchars($latestAadhaar['file_name']); ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <input type="file" name="aadhaar_file" id="aadhaar_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
                                 </div>
                             </div>
                         </div>
@@ -188,7 +252,7 @@ include("includes/header.php");
                         <div class="card-modern mb-4">
                             <div class="card-body-modern text-end">
                                 <button type="submit" name="btnSubmitOnboarding" class="btn btn-primary-kuberam py-3 px-5 font-heading fw-bold fs-6">
-                                    <i class="bi bi-check-circle-fill me-2"></i> Save & Complete Onboarding
+                                    <i class="bi bi-send-check-fill me-2"></i> Submit for Verification
                                 </button>
                             </div>
                         </div>
@@ -199,5 +263,34 @@ include("includes/header.php");
         </main>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const idInput = document.getElementById('identity_doc');
+    const aadhaarInput = document.getElementById('aadhaar_file');
+
+    function syncProofRequirements() {
+        if (!idInput || !aadhaarInput) return;
+        const hasExistingProof = <?php echo ($latestIdDoc || $latestAadhaar) ? 'true' : 'false'; ?>;
+        if (hasExistingProof) {
+            idInput.removeAttribute('required');
+            return;
+        }
+
+        if (aadhaarInput.files && aadhaarInput.files.length > 0) {
+            idInput.removeAttribute('required');
+        } else if (idInput.files && idInput.files.length > 0) {
+            idInput.removeAttribute('required');
+        } else {
+            idInput.setAttribute('required', 'required');
+        }
+    }
+
+    if (idInput && aadhaarInput) {
+        idInput.addEventListener('change', syncProofRequirements);
+        aadhaarInput.addEventListener('change', syncProofRequirements);
+    }
+});
+</script>
 
 <?php include("includes/footer.php"); ?>

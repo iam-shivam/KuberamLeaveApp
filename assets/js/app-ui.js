@@ -45,33 +45,97 @@
     const desktopToggleBtn = document.getElementById('sidebar-toggle-btn');
     const mobileToggleBtn = document.getElementById('mobile-sidebar-toggle');
     const mobileOverlay = document.getElementById('sidebar-mobile-overlay');
+    let mobileTrigger = null;
 
     if (sidebar) {
       const isCollapsed = localStorage.getItem('kuberam_sidebar_collapsed') === 'true';
       if (isCollapsed && window.innerWidth >= 992) {
         sidebar.classList.add('collapsed');
+        if (desktopToggleBtn) desktopToggleBtn.setAttribute('aria-expanded', 'false');
+      }
+      if (window.innerWidth < 992) {
+        sidebar.setAttribute('aria-hidden', 'true');
       }
 
       if (desktopToggleBtn) {
         desktopToggleBtn.addEventListener('click', function () {
           sidebar.classList.toggle('collapsed');
           localStorage.setItem('kuberam_sidebar_collapsed', sidebar.classList.contains('collapsed'));
+          desktopToggleBtn.setAttribute('aria-expanded', String(!sidebar.classList.contains('collapsed')));
         });
+      }
+
+      function closeMobileSidebar(restoreFocus) {
+        sidebar.classList.remove('show-mobile');
+        sidebar.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('overflow-hidden');
+        if (mobileOverlay) {
+          mobileOverlay.classList.add('d-none');
+          mobileOverlay.setAttribute('aria-hidden', 'true');
+        }
+        if (mobileToggleBtn) mobileToggleBtn.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && mobileTrigger) mobileTrigger.focus();
+      }
+
+      function openMobileSidebar(trigger) {
+        mobileTrigger = trigger;
+        sidebar.classList.add('show-mobile');
+        sidebar.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('overflow-hidden');
+        if (mobileOverlay) {
+          mobileOverlay.classList.remove('d-none');
+          mobileOverlay.setAttribute('aria-hidden', 'false');
+        }
+        if (mobileToggleBtn) mobileToggleBtn.setAttribute('aria-expanded', 'true');
+        const firstLink = sidebar.querySelector('a, button');
+        if (firstLink) firstLink.focus();
       }
 
       if (mobileToggleBtn) {
         mobileToggleBtn.addEventListener('click', function () {
-          sidebar.classList.toggle('show-mobile');
-          if (mobileOverlay) mobileOverlay.classList.toggle('d-none');
+          if (sidebar.classList.contains('show-mobile')) {
+            closeMobileSidebar(true);
+          } else {
+            openMobileSidebar(mobileToggleBtn);
+          }
         });
       }
 
       if (mobileOverlay) {
         mobileOverlay.addEventListener('click', function () {
-          sidebar.classList.remove('show-mobile');
-          mobileOverlay.classList.add('d-none');
+          closeMobileSidebar(true);
         });
       }
+
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && sidebar.classList.contains('show-mobile')) {
+          closeMobileSidebar(true);
+        }
+        if (event.key === 'Tab' && sidebar.classList.contains('show-mobile')) {
+          const focusableItems = Array.from(sidebar.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+          if (focusableItems.length === 0) return;
+          const firstItem = focusableItems[0];
+          const lastItem = focusableItems[focusableItems.length - 1];
+          if (event.shiftKey && document.activeElement === firstItem) {
+            event.preventDefault();
+            lastItem.focus();
+          } else if (!event.shiftKey && document.activeElement === lastItem) {
+            event.preventDefault();
+            firstItem.focus();
+          }
+        }
+      });
+
+      window.addEventListener('resize', function () {
+        if (window.innerWidth >= 992 && sidebar.classList.contains('show-mobile')) {
+          closeMobileSidebar(false);
+        }
+        if (window.innerWidth >= 992) {
+          sidebar.removeAttribute('aria-hidden');
+        } else if (!sidebar.classList.contains('show-mobile')) {
+          sidebar.setAttribute('aria-hidden', 'true');
+        }
+      });
     }
 
     // --- Dynamic Table Search Filter ---
@@ -187,6 +251,29 @@
       bsToast.show();
     }
   };
+
+  // --- Global Password Field Toggle Handler ---
+  document.addEventListener('click', function (e) {
+    const toggleBtn = e.target.closest('.password-toggle-btn');
+    if (!toggleBtn) return;
+
+    const container = toggleBtn.closest('.input-icon-wrapper, .input-group, .position-relative') || toggleBtn.parentElement;
+    const input = container ? container.querySelector('input[type="password"], input[type="text"]') : null;
+
+    if (!input) return;
+
+    const isPassword = (input.getAttribute('type') === 'password');
+    input.setAttribute('type', isPassword ? 'text' : 'password');
+
+    const icon = toggleBtn.querySelector('i');
+    if (icon) {
+      icon.className = isPassword ? 'bi bi-eye-slash-fill' : 'bi bi-eye-fill';
+    }
+
+    const labelText = isPassword ? 'Hide password' : 'Show password';
+    toggleBtn.setAttribute('aria-label', labelText);
+    toggleBtn.setAttribute('title', labelText);
+  });
 
   // --- Inactivity Timeout Watchdog (1 Hour) ---
   (function () {

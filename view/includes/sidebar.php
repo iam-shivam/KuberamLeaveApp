@@ -5,6 +5,7 @@ if (!isset($assetPath)) {
 $currentScript = basename($_SERVER['PHP_SELF']);
 $roleId = isset($_SESSION['role_id']) ? intval($_SESSION['role_id']) : (isset($_SESSION['empType']) ? intval($_SESSION['empType']) : 3);
 $isSuperAdmin = ($roleId === 1 || (isset($_SESSION['empType']) && $_SESSION['empType'] == 1));
+$actingEmployeeCode = isset($_SESSION['officeUserCode']) ? (string) $_SESSION['officeUserCode'] : '';
 
 // Retrieve pending application counts if model is available
 $recomCount = 0;
@@ -12,13 +13,13 @@ $finalCount = 0;
 if (class_exists('LeaveApplication')) {
     try {
         $objLeaveApp = new LeaveApplication();
-        $resRec = $objLeaveApp->getForRecomandationNumber();
+        $resRec = $objLeaveApp->getForRecomandationNumber($actingEmployeeCode);
         if ($resRec && $rowRec = mysqli_fetch_array($resRec)) {
-            $recomCount = isset($rowRec['COUNT(lIsRecomanded)']) ? intval($rowRec['COUNT(lIsRecomanded)']) : 0;
+            $recomCount = isset($rowRec['recommendation_count']) ? intval($rowRec['recommendation_count']) : 0;
         }
-        $resFin = $objLeaveApp->getRecomandationNumber();
+        $resFin = $objLeaveApp->getRecomandationNumber($actingEmployeeCode);
         if ($resFin && $rowFin = mysqli_fetch_array($resFin)) {
-            $finalCount = isset($rowFin['COUNT(lIsRecomanded)']) ? intval($rowFin['COUNT(lIsRecomanded)']) : 0;
+            $finalCount = isset($rowFin['recommendation_count']) ? intval($rowFin['recommendation_count']) : 0;
         }
     } catch (Exception $e) {
         // Fallback
@@ -26,7 +27,7 @@ if (class_exists('LeaveApplication')) {
 }
 ?>
 <!-- App Sidebar -->
-<aside id="app-sidebar">
+<aside id="app-sidebar" aria-label="Primary navigation">
     <div class="sidebar-header flex-column align-items-start gap-1">
         <a href="LeaveApplication.php" class="d-flex align-items-center text-decoration-none">
             <img src="<?php echo $assetPath; ?>images/KeberamInfotechLogo.png" alt="Kuberam Infotech"
@@ -37,10 +38,10 @@ if (class_exists('LeaveApplication')) {
     </div>
 
     <ul class="sidebar-nav">
-        <?php if ($isSuperAdmin || hasPermission('employee.view') || hasPermission('leave.approve') || hasPermission('role.manage')): ?>
-            <!-- ADMIN & MANAGEMENT SUITE -->
+        <?php if ($isSuperAdmin || hasPermission('employee.view') || hasPermission('leave.recommend') || hasPermission('leave.approve') || hasPermission('role.manage')): ?>
+            <!-- MAIN -->
             <li class="nav-header px-3 mb-1 text-muted uppercase small fw-bold"
-                style="font-size: 0.7rem; letter-spacing: 0.5px;">ADMIN MANAGEMENT SUITE</li>
+                style="font-size: 0.7rem; letter-spacing: 0.5px;">MAIN</li>
 
             <li class="nav-item">
                 <a href="LeaveApplication.php"
@@ -50,66 +51,23 @@ if (class_exists('LeaveApplication')) {
                 </a>
             </li>
 
-            <?php if (hasPermission('leave.approve') || $isSuperAdmin): ?>
-                <li class="nav-item">
-                    <a href="Applications.php"
-                        class="nav-link <?php echo ($currentScript == 'Applications.php') ? 'active' : ''; ?>">
-                        <i class="bi bi-file-earmark-check-fill"></i>
-                        <span>Pending Approvals</span>
-                        <?php if ($recomCount > 0): ?>
-                            <span class="badge bg-danger rounded-pill badge-count"><?php echo $recomCount; ?></span>
-                        <?php endif; ?>
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a href="RecomandedApplications.php"
-                        class="nav-link <?php echo ($currentScript == 'RecomandedApplications.php') ? 'active' : ''; ?>">
-                        <i class="bi bi-patch-check-fill"></i>
-                        <span>Final Approvals</span>
-                        <?php if ($finalCount > 0): ?>
-                            <span class="badge bg-warning text-dark rounded-pill badge-count"><?php echo $finalCount; ?></span>
-                        <?php endif; ?>
-                    </a>
-                </li>
-            <?php endif; ?>
-
-            <?php if ($isSuperAdmin): ?>
-                <li class="nav-item">
-                    <a href="ManageLeaveTypes.php"
-                        class="nav-link <?php echo ($currentScript == 'ManageLeaveTypes.php') ? 'active' : ''; ?>">
-                        <i class="bi bi-gear-wide-connected"></i>
-                        <span>Leave Types</span>
-                    </a>
-                </li>
-            <?php endif; ?>
-
-            <?php if (hasPermission('leave.allocate') || hasPermission('leave.balance.manage') || $isSuperAdmin): ?>
-                <li class="nav-item">
-                    <a href="ManageCredits.php"
-                        class="nav-link <?php echo ($currentScript == 'ManageCredits.php') ? 'active' : ''; ?>">
-                        <i class="bi bi-plus-circle-dotted"></i>
-                        <span>Leave Allocations</span>
-                    </a>
-                </li>
-            <?php endif; ?>
-
-            <?php if (hasPermission('leave.audit.view') || hasPermission('report.view') || $isSuperAdmin): ?>
-                <li class="nav-item">
-                    <a href="LeaveAuditHistory.php"
-                        class="nav-link <?php echo ($currentScript == 'LeaveAuditHistory.php') ? 'active' : ''; ?>">
-                        <i class="bi bi-shield-check"></i>
-                        <span>Leave Audit Log</span>
-                    </a>
-                </li>
-            <?php endif; ?>
+            <!-- WORKFORCE -->
+            <li class="nav-header px-3 mt-3 mb-1 text-muted uppercase small fw-bold"
+                style="font-size: 0.7rem; letter-spacing: 0.5px;">WORKFORCE</li>
 
             <?php if (hasPermission('employee.view') || $isSuperAdmin): ?>
                 <li class="nav-item">
                     <a href="ListEmployee.php"
                         class="nav-link <?php echo (in_array($currentScript, ['ListEmployee.php', 'AddEmployee.php'])) ? 'active' : ''; ?>">
                         <i class="bi bi-people-fill"></i>
-                        <span>Employee Directory</span>
+                        <span>Employees</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="VerificationQueue.php"
+                        class="nav-link <?php echo ($currentScript == 'VerificationQueue.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-person-check-fill"></i>
+                        <span>Verification Queue</span>
                     </a>
                 </li>
             <?php endif; ?>
@@ -124,12 +82,76 @@ if (class_exists('LeaveApplication')) {
                 </li>
             <?php endif; ?>
 
+            <!-- LEAVE MANAGEMENT -->
+            <li class="nav-header px-3 mt-3 mb-1 text-muted uppercase small fw-bold"
+                style="font-size: 0.7rem; letter-spacing: 0.5px;">LEAVE MANAGEMENT</li>
+
+            <?php if (hasPermission('leave.recommend')): ?>
+                <li class="nav-item">
+                    <a href="Applications.php"
+                        class="nav-link <?php echo ($currentScript == 'Applications.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-file-earmark-check-fill"></i>
+                        <span>Pending Approvals</span>
+                        <?php if ($recomCount > 0): ?>
+                            <span class="badge bg-danger rounded-pill badge-count"><?php echo $recomCount; ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <?php if (hasPermission('leave.approve') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="RecomandedApplications.php"
+                        class="nav-link <?php echo ($currentScript == 'RecomandedApplications.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-patch-check-fill"></i>
+                        <span>Final Approvals</span>
+                        <?php if ($finalCount > 0): ?>
+                            <span class="badge bg-warning text-dark rounded-pill badge-count"><?php echo $finalCount; ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <?php if (hasPermission('leave.allocate') || hasPermission('leave.balance.manage') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="ManageCredits.php"
+                        class="nav-link <?php echo ($currentScript == 'ManageCredits.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-plus-circle-dotted"></i>
+                        <span>Leave Allocations</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
             <?php if (hasPermission('report.view') || $isSuperAdmin): ?>
                 <li class="nav-item">
                     <a href="LeaveLedger.php"
                         class="nav-link <?php echo ($currentScript == 'LeaveLedger.php') ? 'active' : ''; ?>">
                         <i class="bi bi-journal-text"></i>
-                        <span>Audit Ledger Reports</span>
+                        <span>Leave Ledger Reports</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <?php if (hasPermission('leave.audit.view') || $isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="LeaveAuditHistory.php"
+                        class="nav-link <?php echo ($currentScript == 'LeaveAuditHistory.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Leave Audit Log</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <!-- ADMINISTRATION -->
+            <li class="nav-header px-3 mt-3 mb-1 text-muted uppercase small fw-bold"
+                style="font-size: 0.7rem; letter-spacing: 0.5px;">ADMINISTRATION</li>
+
+            <?php if ($isSuperAdmin): ?>
+                <li class="nav-item">
+                    <a href="ManageLeaveTypes.php"
+                        class="nav-link <?php echo ($currentScript == 'ManageLeaveTypes.php') ? 'active' : ''; ?>">
+                        <i class="bi bi-gear-wide-connected"></i>
+                        <span>Leave Types</span>
                     </a>
                 </li>
             <?php endif; ?>
@@ -139,7 +161,7 @@ if (class_exists('LeaveApplication')) {
                     <a href="ManageRoles.php"
                         class="nav-link <?php echo ($currentScript == 'ManageRoles.php') ? 'active' : ''; ?>">
                         <i class="bi bi-shield-lock-fill"></i>
-                        <span>Roles & Admins</span>
+                        <span>Roles & Permissions</span>
                     </a>
                 </li>
             <?php endif; ?>
@@ -149,11 +171,12 @@ if (class_exists('LeaveApplication')) {
                     <a href="SystemSettings.php"
                         class="nav-link <?php echo ($currentScript == 'SystemSettings.php') ? 'active' : ''; ?>">
                         <i class="bi bi-gear-fill"></i>
-                        <span>System Settings</span>
+                        <span>Settings</span>
                     </a>
                 </li>
             <?php endif; ?>
 
+            <!-- ORGANIZATION & PROFILE -->
             <li class="nav-header px-3 mt-3 mb-1 text-muted uppercase small fw-bold"
                 style="font-size: 0.7rem; letter-spacing: 0.5px;">ORGANIZATION & PROFILE</li>
 
@@ -169,7 +192,7 @@ if (class_exists('LeaveApplication')) {
                 <a href="UserProfile.php"
                     class="nav-link <?php echo ($currentScript == 'UserProfile.php') ? 'active' : ''; ?>">
                     <i class="bi bi-person-badge-fill"></i>
-                    <span>Admin Profile</span>
+                    <span>My Profile</span>
                 </a>
             </li>
 
@@ -229,12 +252,15 @@ if (class_exists('LeaveApplication')) {
 
     <!-- Logout Footer inside Sidebar -->
     <div class="p-3 border-top border-secondary border-opacity-10">
-        <a href="../controller/LogoutController.php"
-            class="nav-link text-danger d-flex align-items-center rounded-3 p-2">
-            <i class="bi bi-box-arrow-right me-2 fs-5"></i>
-            <span>Sign Out</span>
-        </a>
+        <form action="../controller/LogoutController.php" method="POST" class="logout-form m-0">
+            <?php renderCsrfField(); ?>
+            <button type="submit"
+                class="nav-link text-danger d-flex align-items-center rounded-3 p-2 border-0 bg-transparent w-100 text-start">
+                <i class="bi bi-box-arrow-right me-2 fs-5" aria-hidden="true"></i>
+                <span>Sign Out</span>
+            </button>
+        </form>
     </div>
 </aside>
 <div id="sidebar-mobile-overlay" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50"
-    style="z-index: 1035;"></div>
+    style="z-index: 1035;" aria-hidden="true"></div>

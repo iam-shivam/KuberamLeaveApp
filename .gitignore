@@ -5,6 +5,17 @@ ehthumbs.db
 # Folder config file
 Desktop.ini
 
+# Deployment secrets
+.env
+.env.*
+!.env.example
+
+# Disposable local integration-test runtime
+.test-runtime/
+
+# Generated deployment packages and sanitized rehearsal exports
+deployment/hostinger/output/
+
 # Recycle Bin used on file shares
 $RECYCLE.BIN/
 

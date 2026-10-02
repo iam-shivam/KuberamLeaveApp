@@ -46,7 +46,11 @@ if (!isset($_SESSION['officeUserName'])) {
                         <i class="bi bi-key"></i>
                     </span>
                     <input type="password" name="newPassword" placeholder="Enter new password..."
-                        class="form-control border-start-0 ps-0" id="newPassword" required minlength="6">
+                        class="form-control border-start-0 border-end-0 ps-0" id="newPassword" required minlength="6">
+                    <button type="button" class="btn btn-outline-secondary border-start-0 password-toggle-btn"
+                        title="Show password" aria-label="Show password">
+                        <i class="bi bi-eye-fill"></i>
+                    </button>
                 </div>
                 <div class="form-text text-muted small mt-1">Minimum 6 characters. Use a mix of letters & numbers.</div>
             </div>
@@ -58,7 +62,11 @@ if (!isset($_SESSION['officeUserName'])) {
                         <i class="bi bi-key-fill"></i>
                     </span>
                     <input type="password" name="confirmPassword" placeholder="Re-enter new password..."
-                        class="form-control border-start-0 ps-0" id="confirmPassword" required minlength="6">
+                        class="form-control border-start-0 border-end-0 ps-0" id="confirmPassword" required minlength="6">
+                    <button type="button" class="btn btn-outline-secondary border-start-0 password-toggle-btn"
+                        title="Show password" aria-label="Show password">
+                        <i class="bi bi-eye-fill"></i>
+                    </button>
                 </div>
                 <div id="passMatchErr" class="text-danger small mt-1 d-none"><i class="bi bi-x-circle me-1"></i>
                     Passwords do not match!</div>
